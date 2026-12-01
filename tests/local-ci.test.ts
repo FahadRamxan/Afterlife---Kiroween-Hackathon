@@ -144,6 +144,9 @@ describe('config fixes (review)', () => {
       'DATABASE_URL',
       // A Postgres you own for the e2e API, instead of the Docker one (scripts/e2e-api.mjs).
       'E2E_DATABASE_URL',
+      // The e2e's web port when 3000 is taken: without it here, turbo dropped it and the tests
+      // ran against whatever held port 3000.
+      'E2E_WEB_PORT',
     ]);
   });
 

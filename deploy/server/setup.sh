@@ -18,9 +18,11 @@ DIR=/opt/afterlife
 
 if ! command -v docker >/dev/null 2>&1; then
   apt-get update -y
-  apt-get install -y docker.io docker-compose-v2 git openssl curl
+  apt-get install -y docker.io docker-compose-v2 docker-buildx git openssl curl
   systemctl enable --now docker
 fi
+# Compose builds through buildx (BuildKit); without it Docker falls back to its legacy builder.
+if ! docker buildx version >/dev/null 2>&1; then apt-get install -y docker-buildx; fi
 
 # Building the worker image (Chromium, ClamAV) can need more than the server's memory: 2 GB swap.
 if ! swapon --show | grep -q /swapfile; then
