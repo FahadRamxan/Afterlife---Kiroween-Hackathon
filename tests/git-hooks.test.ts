@@ -33,7 +33,12 @@ describe('git hooks (Prompt 5)', () => {
     const commands = read('.husky/pre-commit')
       .split('\n')
       .filter((l) => l.trim() && !l.startsWith('#'));
-    expect(commands).toEqual(['pnpm exec lint-staged', 'pnpm typecheck', 'pnpm exec vitest run']);
+    // lint-staged in chunks: on Windows cmd.exe refuses a command line over 8191 characters.
+    expect(commands).toEqual([
+      'pnpm exec lint-staged --max-arg-length 4000',
+      'pnpm typecheck',
+      'pnpm exec vitest run',
+    ]);
   });
 
   it('pre-push runs pnpm verify (with e2e)', () => {

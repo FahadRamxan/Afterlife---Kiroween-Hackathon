@@ -117,6 +117,8 @@ export function buildApp(
         version: pkg.version,
         uptimeSeconds: Math.round(process.uptime()),
         storage: sessions.kind,
+        // false: the kill switch is on, only recorded runs (LIVE_RAISES=off).
+        liveRaises: env.LIVE_RAISES,
       };
     });
     scope.get('/api/openapi.json', { schema: { hide: true } }, async () => app.swagger());
@@ -140,7 +142,11 @@ export function buildApp(
     }),
   );
   app.register(
-    projectRoutes(projects, { createPerMinute: limits.createPerMinute, pipeline: stores.pipeline }),
+    projectRoutes(projects, {
+      createPerMinute: limits.createPerMinute,
+      pipeline: stores.pipeline,
+      liveRaises: env.LIVE_RAISES,
+    }),
   );
   app.register(liveRoutes(stores.live ?? null, env.WEB_ORIGINS));
   app.register(voiceRoutes(stores.speech ?? null, { perMinute: limits.createPerMinute }));
@@ -181,7 +187,10 @@ export function buildApp(
     }),
   );
   app.register(
-    uploadRoutes(stores.uploads, stores.pipeline, { createPerMinute: limits.createPerMinute }),
+    uploadRoutes(stores.uploads, stores.pipeline, {
+      createPerMinute: limits.createPerMinute,
+      liveRaises: env.LIVE_RAISES,
+    }),
   );
   return app;
 }

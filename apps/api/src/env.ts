@@ -53,6 +53,17 @@ const schema = z.object({
   /** Model tokens one project may use; the worker spends them, "Show your work" shows them. */
   LLM_TOKEN_BUDGET: z.coerce.number().int().min(0).default(DEFAULT_LLM_TOKEN_BUDGET),
   /**
+   * The demo's kill switch (Prompt 84): `off` refuses live raises and uploads, so the site only
+   * replays recorded runs, which are quick and cost nothing; the owner's Fix still proves again.
+   * Default `on`.
+   */
+  LIVE_RAISES: z
+    .string()
+    .default('on')
+    .transform((s) => s.trim().toLowerCase() || 'on')
+    .pipe(z.enum(['on', 'off']))
+    .transform((s) => s === 'on'),
+  /**
    * The public key of the Rebirth Certificates (Prompt 71): 32 bytes of hex, published at
    * /.well-known/afterlife-key. The worker signs with its secret (CERT_SIGNING_KEY). Unset: none.
    */

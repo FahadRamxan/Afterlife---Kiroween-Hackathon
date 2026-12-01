@@ -17,6 +17,10 @@ services:
       # Render's proxy sets X-Forwarded-For: per-IP rate limits need the real address.
       - key: TRUST_PROXY
         value: '1'
+      # The demo's kill switch (Prompt 84): `off` raises only recorded runs (no live raise, no
+      # upload), so the judges' demo stays quick whatever happens. Set it in the dashboard.
+      - key: LIVE_RAISES
+        value: 'on'
       - key: DATABASE_URL
         sync: false
       # Shown on "Show your work"; the same number as the worker's.

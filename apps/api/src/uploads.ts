@@ -8,7 +8,7 @@ import { eq, projects, uploads as uploadsTable, type Db } from '@afterlife/db';
 import { DEAD_APP_LIMITS, isDosTime, unpackDeadApp } from '@afterlife/emulator';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Pipeline, Project } from './projects';
+import { LIVE_PAUSED_MESSAGE, type Pipeline, type Project } from './projects';
 
 export type NewUpload = {
   fileName: string;
@@ -79,7 +79,8 @@ type UploadError = { error: string; message: string; programs?: string[] };
 export function uploadRoutes(
   store: UploadStore | undefined,
   pipeline: Pipeline | undefined,
-  opts: { createPerMinute: number },
+  /** liveRaises false: the kill switch is on, and no upload is taken (it would raise live). */
+  opts: { createPerMinute: number; liveRaises?: boolean },
 ) {
   return async (app: FastifyInstance) => {
     await app.register(multipart, {
@@ -117,6 +118,11 @@ export function uploadRoutes(
         bodyLimit: DEAD_APP_LIMITS.maxZipBytes + 64 * 1024,
       },
       async (req, reply) => {
+        if (opts.liveRaises === false)
+          return reply.code(503).send({
+            error: 'LIVE_PAUSED',
+            message: LIVE_PAUSED_MESSAGE,
+          } satisfies UploadError);
         if (!store || !pipeline)
           return reply.code(503).send({
             error: 'NO_DATABASE',
