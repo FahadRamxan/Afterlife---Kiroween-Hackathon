@@ -9,6 +9,7 @@ export {
   ScreenSchema,
   SoulError,
   SoulSchema,
+  appliesTo,
   parseSoul,
   serializeSoul,
   type Action,
@@ -45,4 +46,13 @@ export { numberSoul, specRequirements } from './stored';
 export { recordEnv, type RecordEnv } from './record-env';
 export { NUMBER_COUNTER, nextCounter, nextId } from './counter';
 export { kiroProblems, type Problem as KiroProblem } from './kiro-format';
-export { MacroError, expandMacro, isMacro, keyText, macroFields } from './macro';
+export {
+  MacroError,
+  TYPED_FORMATS,
+  expandMacro,
+  isMacro,
+  keyText,
+  macroFields,
+  typedAs,
+  type TypedFormat,
+} from './macro';

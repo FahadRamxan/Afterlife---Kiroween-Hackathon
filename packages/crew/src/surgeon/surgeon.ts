@@ -170,9 +170,26 @@ async function smokeTest(
   };
   const pick = form.line?.links[0];
   const candidates = pick ? keysOf(pick).slice(0, MAX_TRIES) : [null];
+  // Blank links first (a walk-in bill); then, when that is refused, the old app's own records
+  // (Prompt 82: Barkat's sale needs its party, whose balance its rule reads).
+  const headerLinks = form.header.links.filter((l) =>
+    form.header.inputs.some((f) => f.name === l.field),
+  );
+  const headerTries: Record<string, string>[] = [
+    {},
+    ...Array.from({ length: Math.min(5, ...headerLinks.map((l) => keysOf(l).length)) }, (_, i) =>
+      Object.fromEntries(headerLinks.map((l) => [l.field, keysOf(l)[i]!])),
+    ),
+  ];
+  const tries = headerTries.flatMap((h) =>
+    (candidates.length ? candidates : [null]).map((code) => ({ h, code })),
+  );
   let last: SmokeTest | null = null;
-  for (const code of candidates.length ? candidates : [null]) {
-    const inputs: ActionInputs = { values, ...(form.line ? { lines: [lineWith(code)] } : {}) };
+  for (const { h, code } of headerLinks.length ? tries : tries.slice(0, candidates.length || 1)) {
+    const inputs: ActionInputs = {
+      values: { ...values, ...h },
+      ...(form.line ? { lines: [lineWith(code)] } : {}),
+    };
     // A fresh copy for each try: the records the Surgeon was given are never changed.
     const store = new MemoryEntityStore();
     for (const [file, rs] of Object.entries(records)) await store.load(file, rs);

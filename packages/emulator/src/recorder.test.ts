@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { buildBundle } from './bundle';
 import type { EmulatorController, Screenshot } from './controller';
 import { FakeEmulator } from './fake-emulator';
-import { recordAction, sameScreen, waitForStableScreen, type ObservedScreen } from './recorder';
+import {
+  observeScreen,
+  recordAction,
+  sameScreen,
+  waitForStableScreen,
+  type ObservedScreen,
+} from './recorder';
 
 /** A blue DOS screen with a cyan title bar saying `title`, and `lines` of body text. */
 function screen(title: string, lines: string[] = []): Screenshot {
@@ -203,5 +209,52 @@ describe('the blinking cursor (found in the Prompts 21 to 30 review)', () => {
     const at = { row: 0, col: 6 };
     expect(sameScreen(seen('Name: ____', at), seen('Name: P___', { row: 0, col: 7 }))).toBe(false);
     expect(sameScreen(seen('Name: ____', at), seen('Name: ____', at, 'fp_2'))).toBe(false);
+  });
+});
+// @spec blind-test#1.1 The focused field stays focused while the cursor blinks off (Prompt 82).
+describe('observeScreen and the cursor blink', () => {
+  /** A form with a Qty prompt; the cursor shows on every other frame. */
+  function blinking() {
+    let frame = 0;
+    const cells = (): CellInput[][] =>
+      Array.from({ length: 25 }, (_, r) =>
+        [...(r === 5 ? ' Qty:' : '').padEnd(80)].map((ch) => ({
+          code: ch.charCodeAt(0),
+          fg: 15,
+          bg: 1,
+        })),
+      );
+    const shots: number[] = [];
+    const emu = {
+      async screenshot() {
+        const on = frame++ % 2 === 1;
+        shots.push(frame);
+        return renderScreen({
+          cellWidth: 8,
+          cellHeight: 16,
+          cells: cells(),
+          cursor: on ? { row: 5, col: 6 } : null,
+        });
+      },
+    } as unknown as EmulatorController;
+    return { emu, shots };
+  }
+  it('a frame with fields and no cursor is read again until the cursor shows', async () => {
+    const b = blinking();
+    const s = await observeScreen(b.emu);
+    expect(s.cursor).toEqual({ row: 5, col: 6 });
+    expect(s.model.fields.map((f) => [f.label, f.focused])).toEqual([['Qty', true]]);
+    expect(b.shots.length).toBe(2);
+  });
+  it('a screen with no field is read once', async () => {
+    let n = 0;
+    const emu = {
+      async screenshot() {
+        n++;
+        return screen('MAIN MENU');
+      },
+    } as unknown as EmulatorController;
+    await observeScreen(emu);
+    expect(n).toBe(1);
   });
 });

@@ -6,6 +6,8 @@ import { SHIFA, SHIFA_FILES, SHIFA_TODAY, shifaSeed, shifaStore } from './testin
 
 let n = 0;
 const newId = () => `00000000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+/** ci:local and the nightly run use 2000 property cases instead of 100. */
+const HEAVY_RUNS = Number(process.env.FC_NUM_RUNS ?? 100) > 100;
 
 /** A phone: its own copy of the shop's records, and its outbox. */
 async function phone() {
@@ -150,20 +152,25 @@ describe('sync (property)', () => {
     ),
   });
 
-  it('one phone, any bills, offline: after syncing the server has exactly the phone’s records (convergence)', async () => {
-    // About 1 s alone; the full suite shares the CPU with Postgres and emulator tests.
+  it(
+    'one phone, any bills, offline: after syncing the server has exactly the phone’s records (convergence)',
+    async () => {
+      // About 1 s alone; the full suite shares the CPU with Postgres and emulator tests. With
+      // FC_NUM_RUNS=2000 (ci:local) it took 49 s next to them, so it gets 2 minutes there.
 
-    await fc.assert(
-      fc.asyncProperty(fc.array(bill, { maxLength: 5 }), async (bills) => {
-        const p = await phone();
-        const s = await server();
-        for (const b of bills) await p.v.performAction('save-bill', b);
-        const r = await syncOutbox(p.outbox, s.push, 2);
-        expect(r.left).toBe(0);
-        expect(r.results.every((x) => x.ok && !x.conflicts.length)).toBe(true);
-        for (const f of SHIFA_FILES)
-          expect(await s.store.records(f)).toEqual(await p.store.records(f));
-      }),
-    );
-  }, 30_000);
+      await fc.assert(
+        fc.asyncProperty(fc.array(bill, { maxLength: 5 }), async (bills) => {
+          const p = await phone();
+          const s = await server();
+          for (const b of bills) await p.v.performAction('save-bill', b);
+          const r = await syncOutbox(p.outbox, s.push, 2);
+          expect(r.left).toBe(0);
+          expect(r.results.every((x) => x.ok && !x.conflicts.length)).toBe(true);
+          for (const f of SHIFA_FILES)
+            expect(await s.store.records(f)).toEqual(await p.store.records(f));
+        }),
+      );
+    },
+    HEAVY_RUNS ? 120_000 : 30_000,
+  );
 });

@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import {
   inferActions,
   labelScore,
+  sameValue,
+  typedFormat,
   stepFromEvent,
   stepFromObservation,
   type ActionStep,
@@ -313,5 +315,81 @@ describe('stepFromEvent and labelScore', () => {
     expect(labelScore('Qty', 'QTY')).toBe(1);
     expect(labelScore('Qty', 'LINE')).toBe(0);
     expect(labelScore('Code', 'CUST_ID')).toBe(0);
+  });
+});
+
+// @spec blind-test#1.1 Iqra's "Fee month (MMYYYY)" is typed 032001 and stored 200103 (Prompt 82):
+// the same month, so the macro types FEE_MONTH and Iqra no longer misses it.
+describe('sameValue: a month or a date as typed and as stored', () => {
+  it('matches MMYYYY, MM/YYYY and DD/MM/YYYY with what dBASE stores', () => {
+    expect(sameValue('032001', '200103')).toBe(true);
+    expect(sameValue('03/2001', '200103')).toBe(true);
+    expect(sameValue('15/07/1998', '19980715')).toBe(true);
+    expect(sameValue('032001', '200104')).toBe(false);
+    expect(sameValue('012001', '012001')).toBe(true);
+  });
+});
+
+// @spec blind-test#1.1 Review of Prompt 82: the macro must also type the month back the way the
+// app takes it. The Oracle and the Exorcist fill a macro with stored values; with a bare
+// {@FEE_MONTH} they typed 200103 into Iqra's MMYYYY field, the app refused it, and the late-fee
+// ghost was no longer found.
+describe('a month typed in another form than it is stored', () => {
+  const PAYMENT = {
+    id: 'payment',
+    name: 'Payment',
+    file: 'PAYMENT.DBF',
+    fields: [
+      { name: 'RECEIPT', type: 'N', length: 6, decimals: 0 },
+      { name: 'STU_ID', type: 'C', length: 5, decimals: 0 },
+      { name: 'FEE_MONTH', type: 'C', length: 6, decimals: 0 },
+      { name: 'FEE', type: 'N', length: 7, decimals: 2 },
+    ],
+    key: ['RECEIPT'],
+    foreignKeys: [],
+    counters: [],
+  } as unknown as Entity;
+  let n = 0;
+  const step = (keys: string, field: string | null, diff = NONE): ActionStep => ({
+    id: `p${n++}`,
+    keys,
+    screen: { fingerprint: 'fp_collect', title: 'COLLECT FEE' },
+    after: { fingerprint: 'fp_collect', title: 'COLLECT FEE' },
+    field,
+    dbfDiff: diff,
+  });
+  const save: SnapshotDiff = {
+    ...NONE,
+    tables: {
+      'PAYMENT.DBF': t(
+        [{ RECEIPT: '000101', STU_ID: 'S0001', FEE_MONTH: '200103', FEE: '1500.00' }],
+        'RECEIPT',
+      ),
+    },
+  };
+
+  it('keeps the typed form in the macro, and a stored month fills it in as typed', () => {
+    const [a] = inferActions(
+      [
+        step('S0001{Enter}', 'Student ID'),
+        step('032001{Enter}', 'Fee month (MMYYYY)'),
+        step('{F2}', null, save),
+      ],
+      [PAYMENT],
+    );
+    expect(a!.keys).toBe('{@STU_ID}{Enter}{@FEE_MONTH:MMYYYY}{Enter}{F2}');
+    expect(expandMacro(a!.keys, { values: { STU_ID: 'S0002', FEE_MONTH: '200104' } })).toBe(
+      'S0002{Enter}042001{Enter}{F2}',
+    );
+  });
+
+  it('says which form a typed month or day was in, and none when it was stored as typed', () => {
+    expect(typedFormat('032001', '200103')).toBe('MMYYYY');
+    expect(typedFormat('03/2001', '200103')).toBe('MM/YYYY');
+    expect(typedFormat('15/07/1998', '19980715')).toBe('DD/MM/YYYY');
+    expect(typedFormat('15-07-1998', '19980715')).toBe('DD-MM-YYYY');
+    expect(typedFormat('200103', '200103')).toBeNull();
+    expect(typedFormat('pan500', 'PAN500')).toBeNull();
+    expect(typedFormat('032001', '200104')).toBeNull();
   });
 });

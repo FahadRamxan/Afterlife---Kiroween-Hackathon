@@ -156,3 +156,30 @@ describe('POST /api/uploads', () => {
     expect(p!.sourceApp).toBe('script my app.zip');
   });
 });
+
+// @spec blind-test#5 Uploads and the holdout.
+// @spec blind-test#5.1 Séances on uploaded apps (Prompt 82): the browser boots the upload's bundle.
+describe('GET /api/uploads/:id/bundle', () => {
+  it('gives the js-dos bundle once the scan found it clean, and nothing before', async () => {
+    const body = (await send(zipSync(SHIFA as Zippable))).json();
+    const url = `/api/uploads/${body.project.id}/bundle`;
+    const before = await app.inject({ method: 'GET', url });
+    expect(before.statusCode).toBe(404);
+    expect(before.json().error).toBe('NOT_READY');
+    const bundle = new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3]);
+    await t.db
+      .update(uploads)
+      .set({ status: 'clean', bundle })
+      .where(eq(uploads.projectId, body.project.id));
+    const res = await app.inject({ method: 'GET', url });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('application/zip');
+    expect(new Uint8Array(res.rawPayload)).toEqual(bundle);
+  });
+  it('refuses an id that is not a project id', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/uploads/../bundle' });
+    expect([400, 404]).toContain(res.statusCode);
+    const bad = await app.inject({ method: 'GET', url: '/api/uploads/not-an-id/bundle' });
+    expect(bad.statusCode).toBe(400);
+  });
+});

@@ -109,16 +109,60 @@ describe('typeField', () => {
 });
 
 describe('typicalValue', () => {
-  it('gets through the screen: a real code, a quantity of 1, a small amount, the app date', () => {
+  it('gets through the screen: a real code, a typical number from the data, the app date', () => {
     const today = { y: 1998, m: 7, d: 15 };
     expect(typicalValue(typeField(f('Code', 6), SHIFA), today)).toBe('PAN500');
-    expect(typicalValue(typeField(f('Qty', 4), SHIFA), today)).toBe('1');
     expect(typicalValue(typeField(f('Customer ID (blank = walk-in)', 5), SHIFA), today)).toBe('');
-    // Not an amount from the data: Barkat's first one is over its credit limit.
-    expect(typicalValue(typeField(f('Amount Rs', 9), BARKAT), today)).toBe('100.00');
+    // No data for the field: a quantity of 1, a small amount.
+    expect(typicalValue(typeField(f('Qty', 4), []), today)).toBe('1');
+    expect(typicalValue(typeField(f('Amount Rs', 9), []), today)).toBe('100.00');
     expect(typicalValue(typeField(f('Fee month (MMYYYY)', 6), []), { y: 2001, m: 3, d: 12 })).toBe(
       '032001',
     );
+  });
+});
+
+// @spec blind-test#2 Possessor.
+// @spec blind-test#2.2 Typical numbers from the field's own records (Prompt 82): not 100 everywhere,
+// so a weighbridge's gross is more than its tare.
+describe('typicalValue from the data', () => {
+  const today = { y: 1999, m: 10, d: 19 };
+  const weigh: DataSample[] = [
+    {
+      file: 'SLIP.DBF',
+      fields: [
+        { name: 'GROSS', type: 'N', length: 7 },
+        { name: 'TARE', type: 'N', length: 7 },
+        { name: 'AMOUNT', type: 'N', length: 9 },
+      ],
+      records: [
+        { GROSS: '18000', TARE: '7000', AMOUNT: '450.00' },
+        { GROSS: '21500', TARE: '7400', AMOUNT: '1200.50' },
+        { GROSS: '24000', TARE: '8100', AMOUNT: '300.00' },
+        { GROSS: '30500', TARE: '9900', AMOUNT: '2000.00' },
+      ],
+    },
+  ];
+  it('a quantity is the lower quartile of what the field holds; an amount its smallest', () => {
+    expect(typicalValue(typeField(f('Gross (kg)', 7), weigh), today)).toBe('18000');
+    expect(typicalValue(typeField(f('Tare (kg)', 7), weigh), today)).toBe('7000');
+    expect(typicalValue(typeField(f('Amount Rs', 9), weigh), today)).toBe('300.00');
+  });
+  it('an amount is the smallest the field holds: a sale stays under the width of a balance', () => {
+    // Barkat: a sale of the quartile (3200) took P001's 98,500 past N(8,2), 99,999.99.
+    const ledger: DataSample[] = [
+      {
+        file: 'LEDGER.DBF',
+        fields: [{ name: 'AMOUNT', type: 'N', length: 8 }],
+        records: ['3200.00', '100.00', '7800.00', '5000.00'].map((AMOUNT) => ({ AMOUNT })),
+      },
+    ];
+    expect(typicalValue(typeField(f('Amount Rs', 8), ledger), today)).toBe('100.00');
+  });
+  it('gross typed is more than tare typed (invariant on the data above)', () => {
+    const g = Number(typicalValue(typeField(f('Gross (kg)', 7), weigh), today));
+    const t = Number(typicalValue(typeField(f('Tare (kg)', 7), weigh), today));
+    expect(g).toBeGreaterThan(t);
   });
 });
 

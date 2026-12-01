@@ -7,7 +7,7 @@
 // (an expired batch) are left out, so a case is one the owner can finish in both apps.
 import Decimal from 'decimal.js';
 import type { DbfField, DbfRecord, DbfValue } from '@afterlife/dbf';
-import { isMacro, macroFields, parseExpr, type Expr, type Soul } from '@afterlife/soul';
+import { appliesTo, isMacro, macroFields, parseExpr, type Expr, type Soul } from '@afterlife/soul';
 import {
   MemoryEntityStore,
   actionForm,
@@ -361,10 +361,12 @@ export function caseArbitrary(ctx: CaseContext, actionId?: string): fc.Arbitrary
         .map((id) => id.replace(/-/g, '_')),
     );
     if (a.form.line) names.add('item');
-    const n = ctx.soul.rules.filter((r) =>
-      [r.target ?? '', r.expression].some((s) =>
-        [...names].some((nm) => new RegExp(`\\b${nm}\\.`).test(s)),
-      ),
+    const n = ctx.soul.rules.filter(
+      (r) =>
+        appliesTo(r, a.actionId) &&
+        [r.target ?? '', r.expression].some((s) =>
+          [...names].some((nm) => new RegExp(`\\b${nm}\\.`).test(s)),
+        ),
     ).length;
     return 1 + n;
   };

@@ -20,7 +20,8 @@ export type RefusalRoundDeps = {
   /** Types one bill into a freshly booted old app; absent when there is no emulator. */
   type?: (action: Soul['actions'][number], inputs: ActionInputs) => Promise<Step[]>;
   /** Stores one probe step as an observation; gives its id. */
-  store?: (step: Step, hint: string) => Promise<string>;
+  /** Stores one probe step as an observation; gives its id. `fresh`: its first step, after a boot. */
+  store?: (step: Step, hint: string, fresh: boolean) => Promise<string>;
   log: (m: string, level?: 'info' | 'warn') => Promise<void>;
   signal?: AbortSignal;
 };
@@ -53,7 +54,7 @@ export async function refusalRound(
       for (const [i, s] of typed.entries())
         steps.push({
           ...s,
-          id: await d.store(s, `probe: ${p.why}`),
+          id: await d.store(s, `probe: ${p.why}`, i === 0),
           ...(i === 0 ? { fresh: true } : {}),
         } as AttemptStep);
       await d.log(`Refusal probe ${p.why}: ${lines} typed into the old app`);

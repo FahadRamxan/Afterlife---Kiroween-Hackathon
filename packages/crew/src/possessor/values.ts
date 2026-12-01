@@ -6,7 +6,7 @@ import type { EmulatorController } from '@afterlife/emulator';
 import { z } from 'zod';
 import type { CrewLlm } from '../llm/runtime';
 import type { FieldInfo } from './actions';
-import { probes, screenDate, typeField, typicalValue } from './inputs';
+import { probes, screenDate, smallerValues, typeField, typicalValue } from './inputs';
 import { isPersonalField, maskFor, redactor } from './privacy';
 
 /** A few records of each data file, so a value can name a real code, id or name. */
@@ -33,6 +33,8 @@ export type ValueContext = {
   samples: DataSample[];
   /** Values already typed into this field, so a chooser can vary them. */
   tried: string[];
+  /** Values the app refused in this field (Prompt 82): never typed again. */
+  refused?: string[];
 };
 
 export interface ValueChooser {
@@ -115,6 +117,14 @@ export function strategyChooser(first?: ValueChooser): ValueChooser {
           ? await first.choose(ctx)
           : { value: typicalValue(t, today), why: 'typical' };
         return typeof v === 'string' ? { value: v, why: 'typical' } : v;
+      }
+      // The typical value was refused (a payment over what is owed): a smaller one first.
+      const refused = ctx.refused ?? [];
+      if (refused.includes(typicalValue(t, today))) {
+        const smaller = smallerValues(t).find(
+          (v) => !ctx.tried.includes(v) && !refused.includes(v),
+        );
+        if (smaller) return { value: smaller, why: 'typical' };
       }
       const next = probes(t, today).find((p) => !ctx.tried.includes(p.value));
       return next ?? { value: typicalValue(t, today), why: 'typical' };

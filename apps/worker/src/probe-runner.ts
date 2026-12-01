@@ -108,7 +108,7 @@ export function probeRunner(d: ProbeRunDeps) {
             continue;
           }
           let saved = false;
-          for (const o of steps) {
+          for (const [k, o] of steps.entries()) {
             const [row] = await d.db
               .insert(observations)
               .values({
@@ -122,17 +122,25 @@ export function probeRunner(d: ProbeRunDeps) {
                 dbfDiff: o.dbfDiff,
                 durationMs: Math.max(0, Math.round(o.durationMs)),
                 stable: o.stable,
-                hint: { text: `probe: ${probe.field} = ${p.value}`, from: 'probe' },
+                // Typed into a freshly booted old app: its first step starts from the data files.
+                hint: {
+                  text: `probe: ${probe.field} = ${p.value}`,
+                  from: 'probe',
+                  ...(k === 0 ? { fresh: true } : {}),
+                },
               })
               .returning({ id: observations.id });
             if (changed(o.dbfDiff)) {
-              saved = true;
               out.push({
                 id: row!.id,
                 keys: o.keys,
                 screenBefore: o.screenBefore,
                 dbfDiff: o.dbfDiff,
+                // The old app was booted afresh for this bill: its records start from the files.
+                ...(saved ? {} : { fresh: true }),
+                action: p.actionId,
               });
+              saved = true;
             }
           }
           await d.log(

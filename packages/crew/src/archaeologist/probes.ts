@@ -128,6 +128,16 @@ export async function probePlanner(
     return { probe, action, pick, qty, total, scale, units, valueOf };
   };
   return async (probe) => {
+    // Another save of an action, with one typed value changed: no lines to plan.
+    if (probe.actionId && probe.base) {
+      const field = probe.field.split('.')[1]!.toUpperCase();
+      return probe.values.map((value) => ({
+        probe,
+        value,
+        actionId: probe.actionId!,
+        inputs: [{ values: { ...probe.base, [field]: value } }],
+      }));
+    }
     if (!cache.has(probe.field)) cache.set(probe.field, await unitsFor(probe));
     const u = cache.get(probe.field);
     if (!u) return [];

@@ -132,8 +132,8 @@ Each sample app hides its business rules in its manifest (`knownRules`, with the
 **Without a language model** (keys and counters from the data, and rules found by listing short expressions over the recorded observations, probes included, and keeping those that explain every one):
 
 - Afterlife recovered 5 of 7 hidden rules in Shifa Medical Store (4 exact). Precision 100%, recall 71%.
-- Afterlife recovered 1 of 6 hidden rules in Iqra School Fees (1 exact). Precision 100%, recall 17%.
-- Afterlife recovered 2 of 5 hidden rules in Barkat Kiryana Ledger (1 exact). Precision 100%, recall 40%.
+- Afterlife recovered 2 of 6 hidden rules in Iqra School Fees (1 exact). Precision 100%, recall 33%.
+- Afterlife recovered 2 of 5 hidden rules in Barkat Kiryana Ledger (1 exact). Precision 50%, recall 40%.
 
 <!-- archaeology-score:end -->
 

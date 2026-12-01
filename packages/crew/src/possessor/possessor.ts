@@ -143,6 +143,10 @@ export async function possess(
     return fill && n < probesPerField && !done.has(probeId) ? [{ ...fill, id: probeId }] : [];
   };
   const mark = (fp: string, id: string) => tried.set(fp, (tried.get(fp) ?? new Set()).add(id));
+  // Values the app refused, by field (its label and place: a refusal message changes the screen's
+  // fingerprint), and the last one, which some apps leave in the field (Prompt 82).
+  const refusedAt = new Map<string, Set<string>>();
+  const lastRefused = new Map<string, string>();
 
   /** Presses keys and records them: the observation, also sent to `onObservation`. */
   const act = async (
@@ -262,21 +266,49 @@ export async function possess(
       if (next.kind === 'fill') {
         samples ??= await readSamples(emu);
         const key = `${screen.fingerprint}:${next.id.split('#')[0]}`;
+        const fieldKey = `${next.field.label}@${next.field.row}:${next.field.col}`;
         const chosen = await opts.values.choose({
           field: next.field,
           title: title(screen),
           screen: lines(screen),
           samples,
           tried: typed.get(key) ?? [],
+          refused: [...(refusedAt.get(fieldKey) ?? [])],
         });
-        const { value, why } =
+        let { value, why } =
           typeof chosen === 'string' ? { value: chosen, why: undefined } : chosen;
+        // Never a value the app refused here before (Prompt 82): ask again, telling it so.
+        for (let i = 0; i < 3 && refusedAt.get(fieldKey)?.has(value); i++) {
+          const again = await opts.values.choose({
+            field: next.field,
+            title: title(screen),
+            screen: lines(screen),
+            samples,
+            tried: [...(typed.get(key) ?? []), ...(refusedAt.get(fieldKey) ?? [])],
+            refused: [...(refusedAt.get(fieldKey) ?? [])],
+          });
+          ({ value, why } = typeof again === 'string' ? { value: again, why: undefined } : again);
+        }
+        if (refusedAt.get(fieldKey)?.has(value)) {
+          mark(screen.fingerprint, next.id);
+          continue;
+        }
         typed.set(key, [...(typed.get(key) ?? []), value]);
         // "Name = (blank)": a blank probe's reason would only say "(blank)" again.
         const label =
           `${next.field.label || 'field'} = ${value === '' ? '(blank)' : value}` +
           (why && why !== 'typical' && !(value === '' && why === 'blank') ? ` (${why})` : '');
-        await act(value.replaceAll('{', '{{}') + '{Enter}', 'explore', label);
+        // Clear the field first (Prompt 82): what it shows, or what the app refused and kept there.
+        const left = lastRefused.get(fieldKey);
+        const o = await act(
+          clearKeys(left?.length ?? 0) + value.replaceAll('{', '{{}') + '{Enter}',
+          'explore',
+          label,
+        );
+        if (o.errors.length) {
+          refusedAt.set(fieldKey, (refusedAt.get(fieldKey) ?? new Set()).add(value));
+          lastRefused.set(fieldKey, value);
+        } else lastRefused.delete(fieldKey);
       } else
         await act(
           next.keys,
@@ -307,3 +339,5 @@ export async function possess(
     }
   }
 }
+/** Keys that clear a field holding n characters: to its end, then n Backspaces (Prompt 82). */
+export const clearKeys = (n: number) => (n > 0 ? `{End}${'{Backspace}'.repeat(n)}` : '');

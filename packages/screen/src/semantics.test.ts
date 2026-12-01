@@ -214,6 +214,65 @@ describe('analyzeScreen on the sample apps (10 screens, plus a live frame)', () 
     expect(prices.menu).toBeNull();
   });
 
+  // @spec blind-test#1 Screen reader.
+  // @spec blind-test#1.1 Every field named (Prompt 82): units in brackets, and a box right after
+  // another field's value.
+  it('labels a field whose label has a unit in brackets, and a box right after another field’s value', () => {
+    /** Rows of text on blue, with reverse-video boxes (bg 7) at [row, from, to]. */
+    const screen = (lines: string[], boxes: [number, number, number][]) =>
+      Array.from({ length: 25 }, (_, r) =>
+        [...(lines[r] ?? '').padEnd(80).slice(0, 80)].map((ch, c) => ({
+          code: ch.charCodeAt(0),
+          fg: 15,
+          bg: boxes.some(([br, a, b]) => br === r && c >= a && c <= b) ? 7 : 1,
+        })),
+      );
+    const kanta = analyzeScreen(
+      gridFromCells(
+        screen(
+          [
+            ' WEIGH VEHICLE',
+            '',
+            '',
+            ' Gross (kg):          ',
+            ' Fee month (MMYYYY):          ',
+            ' Rate %:          ',
+          ],
+          [
+            [3, 13, 20],
+            [4, 21, 28],
+            [5, 9, 16],
+          ],
+        ),
+      ),
+    );
+    expect(kanta.fields.map((f) => f.label)).toEqual([
+      'Gross (kg)',
+      'Fee month (MMYYYY)',
+      'Rate %',
+    ]);
+    // Shifa's bill line: the Qty box comes right after the Code box's value.
+    const shifa = analyzeScreen(
+      gridFromCells(
+        screen(
+          ['', '', ' Code: PAN500   Qty:      '],
+          [
+            [2, 7, 12],
+            [2, 20, 24],
+          ],
+        ),
+        { cursor: { row: 2, col: 21 } },
+      ),
+    );
+    expect(shifa.fields.map((f) => [f.label, f.value, f.focused])).toEqual([
+      ['Code', 'PAN500', false],
+      ['Qty', '', true],
+    ]);
+    // A prompt with a unit: "Tare (kg):" with nothing after it yet.
+    const prompt = analyzeScreen(gridFromCells(screen(['', '', '  Tare (kg):'], [])));
+    expect(prompt.fields.map((f) => [f.kind, f.label])).toEqual([['prompt', 'Tare (kg)']]);
+  });
+
   it('Barkat main menu: lettered items', async () => {
     const m = model('barkat/menu/MENU');
     expect(m.menu?.kind).toBe('lettered');

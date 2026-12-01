@@ -85,6 +85,8 @@ describe('effectsOf', () => {
         (e) => `${e.entity}.${e.field} ${e.kind} ${e.after}${e.delta ? ` (${e.delta})` : ''}`,
       ),
     ).toEqual([
+      // Whole numbers count too (Prompt 82); without field types a date's digits are one.
+      'bill.bill_date inserted 19980715',
       'bill.subtotal inserted 5200.00',
       'bill.discount inserted 520.00',
       'bill.gst inserted 795.60',
@@ -95,7 +97,31 @@ describe('effectsOf', () => {
   });
 
   it('a number that is the same in every effect of the same field is still one effect per observation', () => {
-    expect(effectsOf([saved, { ...saved, id: 'obs-2' }], ENTITIES)).toHaveLength(10);
+    expect(effectsOf([saved, { ...saved, id: 'obs-2' }], ENTITIES)).toHaveLength(12);
+  });
+
+  // @spec blind-test#3.1 Whole-number outputs, skipping only the fields the macro types.
+  it('counts whole numbers, and skips the fields the keys of the action type', () => {
+    const whole: EffectObservation = {
+      ...saved,
+      dbfDiff: {
+        ...saved.dbfDiff,
+        tables: {
+          'BILLS.DBF': {
+            ...saved.dbfDiff.tables['BILLS.DBF']!,
+            inserted: [
+              { key: '7', recno: 1, values: { BILL_NO: '7', GROSS: '12000', NET: '9000' } },
+            ],
+          },
+        },
+      },
+    };
+    const fields = (typed?: Set<string>) =>
+      effectsOf([whole], [{ id: 'bill', file: 'BILLS.DBF', key: ['BILL_NO'] }], typed).map(
+        (e) => e.field,
+      );
+    expect(fields()).toEqual(['gross', 'net']);
+    expect(fields(new Set(['bill.GROSS']))).toEqual(['net']);
   });
 });
 

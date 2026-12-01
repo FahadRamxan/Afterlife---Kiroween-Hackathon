@@ -3,7 +3,14 @@
 // record that already exists (the medicine a bill line names, the party a payment updates).
 // Barkat's learned `party.balance = ledger.balance` copied one unknown into another: the new
 // ledger line's BALANCE is neither typed nor worked out, so the reborn app could only write blank.
-import { macroFields, parseExpr, type Expr, type Rule, type Soul } from '@afterlife/soul';
+import {
+  appliesTo,
+  macroFields,
+  parseExpr,
+  type Expr,
+  type Rule,
+  type Soul,
+} from '@afterlife/soul';
 import { ruleName } from './hypotheses';
 /** The values an expression reads, lambda parameters left out. */
 function reads(e: Expr, bound: Set<string> = new Set()): string[][] {
@@ -24,6 +31,47 @@ function reads(e: Expr, bound: Set<string> = new Set()): string[][] {
       return [];
   }
 }
+/** The entity of an action's lines: the inserted one that has every field its lines type. */
+function lineEntityOf(
+  a: Pick<Soul, 'actions'>['actions'][number],
+  entities: Pick<Soul, 'entities'>['entities'],
+  line: string[],
+): string | undefined {
+  return a.effects
+    .filter((x) => x.kind === 'insert')
+    .map((x) => x.entity)
+    .find(
+      (id) =>
+        line.length &&
+        line.every((f) => entities.find((e) => e.id === id)?.fields.some((x) => x.name === f)),
+    );
+}
+
+/**
+ * The fields the actions' keys type, as "entity.FIELD" (Prompt 82): what the owner typed is the
+ * input, not a value to explain (Kanta's GROSS and TARE, Shifa's QTY).
+ */
+export function typedFields(draft: Pick<Soul, 'entities' | 'actions'>): Set<string> {
+  const out = new Set<string>();
+  for (const a of draft.actions) {
+    let typed: { record: string[]; line: string[] };
+    try {
+      typed = macroFields(a.keys);
+    } catch {
+      continue;
+    }
+    const lineEntity = lineEntityOf(a, draft.entities, typed.line);
+    for (const x of a.effects) {
+      if (x.kind !== 'insert') continue;
+      const e = draft.entities.find((y) => y.id === x.entity);
+      if (!e) continue;
+      for (const f of x.entity === lineEntity ? typed.line : typed.record)
+        if (e.fields.some((y) => y.name === f)) out.add(`${e.id}.${f}`);
+    }
+  }
+  return out;
+}
+
 export function workableRules(
   rules: Rule[],
   draft: Pick<Soul, 'entities' | 'actions'>,
@@ -45,23 +93,16 @@ export function workableRules(
       } catch {
         continue;
       }
-      // The actions that write the rule's target.
-      const actions = draft.actions.filter((a) => a.effects.some((x) => x.entity === entity.id));
+      // The actions that write the rule's target (of those it names, Prompt 82).
+      const actions = draft.actions.filter(
+        (a) => appliesTo(r, a.id) && a.effects.some((x) => x.entity === entity.id),
+      );
       const why = actions.flatMap((a) => {
         const typed = macroFields(a.keys);
         // Keys that type no field say nothing about what is typed (the Vessel's form does the same).
         if (!typed.record.length && !typed.line.length) return [];
         const inserted = new Set(a.effects.filter((x) => x.kind === 'insert').map((x) => x.entity));
-        const lineEntity = a.effects
-          .filter((x) => x.kind === 'insert')
-          .map((x) => x.entity)
-          .find(
-            (id) =>
-              typed.line.length &&
-              typed.line.every((f) =>
-                draft.entities.find((e) => e.id === id)?.fields.some((x) => x.name === f),
-              ),
-          );
+        const lineEntity = lineEntityOf(a, draft.entities, typed.line);
         const unknown = reads(ast)
           .filter((p) => p.length === 2)
           .map(([n, field]) => ({
