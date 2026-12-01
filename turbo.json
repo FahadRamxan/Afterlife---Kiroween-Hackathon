@@ -20,7 +20,8 @@
         "CI",
         "BASE_URL",
         "DATABASE_URL",
-        "E2E_DATABASE_URL"
+        "E2E_DATABASE_URL",
+        "E2E_WEB_PORT"
       ]
     },
     "typecheck": {
