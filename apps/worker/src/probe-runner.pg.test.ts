@@ -99,10 +99,13 @@ describe('probeRunner', () => {
       .where(eq(observations.projectId, projectId))
       .orderBy(observations.seq);
     expect(rows.map((r) => [r.seq, r.keys, r.hint])).toEqual([
-      [100, 'C0001{Enter}', { text: 'probe: bill.subtotal = 12.5', from: 'probe' }],
+      // The first step of a freshly booted app starts from the data files (Prompt 82).
+      [100, 'C0001{Enter}', { text: 'probe: bill.subtotal = 12.5', from: 'probe', fresh: true }],
       [101, '{F2}', { text: 'probe: bill.subtotal = 12.5', from: 'probe' }],
     ]);
     expect(out[0]!.id).toBe(rows[1]!.id);
+    // The save it gives is the first change since the boot, of the action typed.
+    expect(out[0]).toMatchObject({ fresh: true, action: 'save-bill' });
   });
 
   it('a bill saved in an earlier round is not typed again', async () => {

@@ -1,7 +1,7 @@
 // @spec learned-certificates#2.1 Rules an action cannot work out are rejected (Prompt 81).
 import type { Rule, Soul } from '@afterlife/soul';
 import { describe, expect, it } from 'vitest';
-import { workableRules } from './workable';
+import { typedFields, workableRules } from './workable';
 const f = (name: string, type: 'C' | 'N' | 'D' = 'N') => ({ name, type, length: 10, decimals: 0 });
 /** Barkat's learned Soul: a sale on credit types the party, the amount and a note. */
 const BARKAT = {
@@ -94,5 +94,16 @@ describe('workableRules', () => {
     );
     expect(r.kept).toEqual([]);
     expect(r.rejected.map((x) => x.rule)).toEqual(['ledger-balance', 'party-balance']);
+  });
+});
+
+// @spec blind-test#3.1 The fields the macro types are the owner's input, not values to explain.
+describe('typedFields', () => {
+  it('gives the record fields a sale types, on the record it inserts', () => {
+    expect([...typedFields(BARKAT)].sort()).toEqual([
+      'ledger.AMOUNT',
+      'ledger.NOTE',
+      'ledger.PARTY_ID',
+    ]);
   });
 });

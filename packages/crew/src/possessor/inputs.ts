@@ -198,12 +198,24 @@ export function typicalValue(
 ): string {
   if (t.blankOk) return '';
   const now = today ?? { y: 1998, m: 7, d: 15 };
+  // A number the field really holds (Prompt 82): a quantity is the lower quartile of its existing
+  // values, so a weighbridge's gross comes out over its tare; an amount is the smallest, so it stays
+  // under a credit limit and a balance's width.
+  const fromData = (() => {
+    const nums = t.existing
+      .map((x) => x.trim())
+      .filter((x) => /^\d+(\.\d+)?$/.test(x) && Number(x) > 0)
+      .sort((a, b) => Number(a) - Number(b));
+    if (!nums.length) return null;
+    // An amount: the smallest held (Barkat's 3200 took a 98,500 balance past N(8,2)).
+    return t.type.kind === 'money' ? nums[0]! : nums[Math.floor((nums.length - 1) / 4)]!;
+  })();
   const v = (() => {
     switch (t.type.kind) {
       case 'quantity':
-        return '1';
+        return fromData ?? '1';
       case 'money':
-        return money(t.width, t.type.decimals, '100');
+        return fromData ?? money(t.width, t.type.decimals, '100');
       case 'date':
         return formatDate(now, t.type.format);
       case 'month':
@@ -222,6 +234,20 @@ export function typicalValue(
   })().slice(0, t.width);
   // A data value that is not written as the type is (a code with a slash) is not typed as is.
   return fitsType(v, t) ? v : FALLBACK[t.type.kind].slice(0, t.width);
+}
+
+/**
+ * Smaller values to try once the typical one was refused (Prompt 82: a payment over what the party
+ * owes): the smallest the records hold, then the smallest that fits. Numbers only.
+ */
+export function smallerValues(t: TypedField): string[] {
+  if (t.type.kind !== 'quantity' && t.type.kind !== 'money') return [];
+  const least = t.existing
+    .map((x) => x.trim())
+    .filter((x) => /^\d+(\.\d+)?$/.test(x) && Number(x) > 0)
+    .sort((a, b) => Number(a) - Number(b))[0];
+  const one = t.type.kind === 'money' ? money(t.width, t.type.decimals, '1') : '1';
+  return [...new Set([...(least ? [least] : []), one])].filter((v) => fitsType(v, t));
 }
 
 const FALLBACK: Record<FieldType['kind'], string> = {

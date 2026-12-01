@@ -105,3 +105,26 @@ describe('planProbe on Shifa', () => {
     );
   });
 });
+
+// @spec blind-test#3.3 Another save of an action without lines: its typed values, one changed.
+describe('planProbe: another save of one action', () => {
+  it('types the same party with each amount asked for', async () => {
+    const plans = await planProbe(
+      {
+        target: 'ledger.kind',
+        field: 'ledger.amount',
+        values: ['200.00', '50.00'],
+        text: 'Save another sale',
+        actionId: 'save-bill',
+        base: { CUST_ID: 'C0001' },
+      },
+      SOUL,
+      store,
+      TODAY,
+    );
+    expect(plans.map((p) => [p.value, p.actionId, p.inputs])).toEqual([
+      ['200.00', 'save-bill', [{ values: { CUST_ID: 'C0001', AMOUNT: '200.00' } }]],
+      ['50.00', 'save-bill', [{ values: { CUST_ID: 'C0001', AMOUNT: '50.00' } }]],
+    ]);
+  });
+});

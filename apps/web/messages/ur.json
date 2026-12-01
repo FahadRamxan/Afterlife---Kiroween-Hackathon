@@ -193,6 +193,7 @@
       "confidence": "اعتماد",
       "evidence": "ثبوت {n}",
       "noEvidence": "ابھی کوئی ثبوت نہیں",
+      "onlyFor": "صرف ان پر: {actions}",
       "evidenceTitle": "ثبوت: پرانی ایپ نے کیا کیا",
       "evidenceMissing": "یہ مشاہدہ نہیں ملا۔",
       "keys": "دبائی گئی کیز:",

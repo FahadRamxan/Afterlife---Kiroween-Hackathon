@@ -122,9 +122,11 @@ export function activeField(m: ScreenModel, text?: string[]): FieldInfo | null {
 export function screenActions(m: ScreenModel, text?: string[]): PossessAction[] {
   // A question on the screen ("SAVE SALE OF RS 100.00 FOR P001? (Y/N)"): the app waits for Yes or
   // No and nothing else. Yes may save, so it goes first.
-  const question = m.messages.find((x) => /[([]\s*Y\s*\/\s*N\s*[)\]]|\bY\/N\b/i.test(x.text));
-  if (question) {
-    const q = question.text.trim();
+  // Also written as plain text, not a coloured message ("Save? (Y/N)": a blind test, Prompt 82).
+  const YN = /[([]\s*Y\s*\/\s*N\s*[)\]]|\bY\/N\b/i;
+  const asked = m.messages.find((x) => YN.test(x.text))?.text ?? text?.find((l) => YN.test(l));
+  if (asked) {
+    const q = asked.trim();
     return [
       { kind: 'hint', id: 'answer:Y', keys: 'Y', label: `Y: ${q}`, save: true },
       { kind: 'hint', id: 'answer:N', keys: 'N', label: `N: ${q}`, save: false },

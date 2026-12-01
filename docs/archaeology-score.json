@@ -3,7 +3,7 @@
     {
       "app": "shifa",
       "name": "Shifa Medical Store",
-      "observations": 92,
+      "observations": 102,
       "score": {
         "known": 7,
         "inferred": 10,
@@ -73,14 +73,14 @@
     {
       "app": "iqra",
       "name": "Iqra School Fees",
-      "observations": 25,
+      "observations": 49,
       "score": {
         "known": 6,
-        "inferred": 2,
-        "recovered": 1,
+        "inferred": 4,
+        "recovered": 2,
         "exact": 1,
         "precision": 1,
-        "recall": 0.167,
+        "recall": 0.333,
         "rules": [
           {
             "id": "fee-by-class",
@@ -88,7 +88,8 @@
           },
           {
             "id": "sibling-discount-15",
-            "status": "missed"
+            "status": "equivalent",
+            "by": "rule payment-discount"
           },
           {
             "id": "late-fee-50-per-week",
@@ -112,6 +113,10 @@
           {
             "label": "rule payment-pay-date",
             "verified": true
+          },
+          {
+            "label": "rule payment-total",
+            "verified": true
           }
         ]
       }
@@ -119,13 +124,13 @@
     {
       "app": "barkat",
       "name": "Barkat Kiryana Ledger",
-      "observations": 37,
+      "observations": 82,
       "score": {
         "known": 5,
-        "inferred": 4,
+        "inferred": 8,
         "recovered": 2,
         "exact": 1,
-        "precision": 1,
+        "precision": 0.5,
         "recall": 0.4,
         "rules": [
           {
@@ -153,12 +158,28 @@
         ],
         "extra": [
           {
+            "label": "rule ledger-balance-sale-on-credit",
+            "verified": false
+          },
+          {
+            "label": "rule ledger-balance-payment-received",
+            "verified": false
+          },
+          {
             "label": "rule ledger-tx-date",
             "verified": true
           },
           {
             "label": "rule party-last-pay",
             "verified": true
+          },
+          {
+            "label": "rule ledger-kind-sale-on-credit",
+            "verified": false
+          },
+          {
+            "label": "rule ledger-kind-payment-received",
+            "verified": false
           }
         ]
       }

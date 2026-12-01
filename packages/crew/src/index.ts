@@ -204,6 +204,7 @@ export {
 
 // The Soul's actions, from the observations (review of 51-60).
 export {
+  inferActionSaves,
   inferActions,
   labelScore,
   macroOf,
@@ -263,4 +264,4 @@ export {
   type RefusalProbe,
   type Undecided,
 } from './archaeologist/refusals';
-export { workableRules } from './archaeologist/workable';
+export { typedFields, workableRules } from './archaeologist/workable';

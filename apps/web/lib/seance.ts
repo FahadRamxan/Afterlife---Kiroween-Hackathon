@@ -59,3 +59,21 @@ export function actionTimes(keyAt: number[], voiceAt: number | null, seanceAt: n
 export function thumbnailSize(width: number, height: number, target: number) {
   return { width: target, height: Math.round((height * target) / width) };
 }
+
+/**
+ * A séance on an uploaded app (Prompt 82): its bundle comes from the API once the virus scan found
+ * it clean, and the séance is named after the uploaded file ("Kanta v1.2.zip" is kanta-v1-2).
+ */
+export function uploadSeance(api: string, project: { id: string; sourceApp: string }) {
+  const slug = project.sourceApp
+    .toLowerCase()
+    .replace(/\.zip$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+  return {
+    bundle: `${api.replace(/\/+$/, '')}/api/uploads/${encodeURIComponent(project.id)}/bundle`,
+    seanceId: slug || 'upload',
+  };
+}

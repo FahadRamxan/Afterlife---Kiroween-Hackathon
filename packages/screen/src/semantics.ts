@@ -123,6 +123,8 @@ const mostCommon = (values: number[]) => {
 
 /** A light background (grey or white): the DOS look of an input box or a selection bar. */
 const isReverse = (bg: number) => bg === 7 || bg === 15;
+/** What a field's label may hold: words, and a unit in brackets (Prompt 82). */
+const LABEL = /^[A-Za-z][A-Za-z0-9 .#/()%-]*$/;
 
 export function analyzeScreen(grid: ScreenGrid): ScreenModel {
   const last = grid.rows - 1;
@@ -350,13 +352,20 @@ export function analyzeScreen(grid: ScreenGrid): ScreenModel {
   const fields: ScreenModel['fields'] = [];
   const labels: ScreenModel['labels'] = [];
   const cur = grid.cursor;
+  // A label is the words after the last wide gap before its field, up to the colon (Prompt 82):
+  // "Code: PAN500   Qty:" labels the box after it "Qty", not "PAN500 Qty"; a unit in brackets
+  // stays in it ("Gross (kg)", "Fee month (MMYYYY)", "Rate %").
   const labelBefore = (r: number, col: number) => {
-    const m = /([A-Za-z][A-Za-z0-9 .#/]*?)\s*:\s*$/.exec(text[r]!.slice(0, col));
-    if (!m) return null;
-    const start = m.index!;
-    // A label starts the row's text or follows a wide gap.
-    if (start > 0 && text[r]!.slice(Math.max(0, start - 2), start).trim()) return null;
-    return { label: m[1]!.replace(/\s+/g, ' '), start };
+    const head = text[r]!.slice(0, col).trimEnd();
+    if (!head.endsWith(':')) return null;
+    const body = head.slice(0, -1);
+    const gap = /\s{2,}(?=\S[^]*$)/g;
+    let start = body.search(/\S/);
+    for (const m of body.matchAll(gap)) start = m.index! + m[0].length;
+    if (start < 0) return null;
+    const label = body.slice(start).trim();
+    if (!LABEL.test(label)) return null;
+    return { label: label.replace(/\s+/g, ' '), start };
   };
   for (const r of candidates) {
     if (menuRows.has(r)) continue;
@@ -394,7 +403,9 @@ export function analyzeScreen(grid: ScreenGrid): ScreenModel {
       mark(r, col, col + m[0].length - 1);
     }
     // "Label: value" shown, or "Label:" with nothing after it: a prompt.
-    for (const m of text[r]!.matchAll(/(?<=^\s*|\s{2,})([A-Za-z][A-Za-z0-9 .#/]*?)\s*:(?=\s|$)/g)) {
+    for (const m of text[r]!.matchAll(
+      /(?<=^\s*|\s{2,})([A-Za-z][A-Za-z0-9 .#/()%-]*?)\s*:(?=\s|$)/g,
+    )) {
       const start = m.index!;
       const colon = start + m[0].length - 1;
       if (used[r]![start] || used[r]![colon]) continue;

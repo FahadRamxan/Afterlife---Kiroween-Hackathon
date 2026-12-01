@@ -19,7 +19,7 @@ export function runPipeline(
   boss: PgBoss,
   db: Db,
   projectId: string,
-  opts: { from?: PipelineStep } = {},
+  opts: { from?: PipelineStep | 'scan-upload' } = {},
 ): Promise<string | null> {
   return startPipeline(boss, db, projectId, opts);
 }

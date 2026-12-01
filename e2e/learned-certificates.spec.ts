@@ -1,7 +1,7 @@
-// @spec learned-certificates#3.3 Prompt 81 done when: Iqra's and Barkat's unfinished actions show
-// "not reborn yet". Their recorded runs, made without a model: the Archaeologist did not find how
-// the old app works out Iqra's fees or Barkat's balances, so the Surgeon published nothing, and the
-// Proof tab says what each action is missing instead of failing 50 of 50 cases.
+// @spec learned-certificates#3.3 Prompt 81 done when: Iqra's unfinished action shows "not reborn
+// yet". Its recorded run, made without a model: the Archaeologist did not find how the old app works
+// out Iqra's fees, so the Surgeon published nothing, and the Proof tab says what the action is
+// missing instead of failing 50 of 50 cases.
 import { expect, test } from '@playwright/test';
 async function raiseRecorded(page: import('@playwright/test').Page, name: string) {
   test.setTimeout(240_000);
@@ -15,7 +15,6 @@ async function raiseRecorded(page: import('@playwright/test').Page, name: string
 }
 for (const [name, actions, missing] of [
   ['Iqra School Fees', ['Add a payment'], 'payment FEE'],
-  ['Barkat Kiryana Ledger', ['Sale on credit', 'Payment received'], 'ledger BALANCE'],
 ] as const)
   test(`${name}: each unfinished action is "not reborn yet", with what it is missing`, async ({
     page,
@@ -31,3 +30,28 @@ for (const [name, actions, missing] of [
       'No action is reborn yet, so there is nothing to prove',
     );
   });
+
+// @spec blind-test#5.3 Prompt 82 done when: without a model, Barkat's two actions are reborn and
+// proved. Its recorded run learned KIND and BALANCE per action ("S" and add on a sale, "P" and
+// subtract on a payment), so both actions are published and both are in the proof.
+test('Barkat Kiryana Ledger: both actions reborn and proved, its rules per action', async ({
+  page,
+}) => {
+  await raiseRecorded(page, 'Barkat Kiryana Ledger');
+  await page.getByRole('tab', { name: 'Soul', exact: true }).click();
+  const panel = page.getByRole('tabpanel');
+  await expect(
+    panel.getByTestId('rule-actions').filter({ hasText: 'Only on: Sale on credit' }),
+  ).toHaveCount(2, { timeout: 30_000 });
+  await expect(
+    panel.getByTestId('rule-actions').filter({ hasText: 'Only on: Payment received' }),
+  ).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Proof', exact: true }).click();
+  await expect(page.getByTestId('proof-counter')).toHaveText(
+    /^50 \/ 50 cases · \d+ differences?$/,
+    {
+      timeout: 60_000,
+    },
+  );
+  await expect(page.getByTestId('proof-not-reborn')).toHaveCount(0);
+});
