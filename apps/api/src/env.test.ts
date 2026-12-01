@@ -15,6 +15,8 @@ describe('parseEnv', () => {
       RATE_LIMIT_PER_MINUTE: 300,
       RATE_LIMIT_CREATE_PER_MINUTE: 20,
       LLM_TOKEN_BUDGET: 200_000,
+      // The demo's kill switch is off unless asked (Prompt 84): live raises are allowed.
+      LIVE_RAISES: true,
       // Ghost Twin's switch-over rule: 7 days, 200 matched, 0 open mismatches.
       TWIN_READY_DAYS: 7,
       TWIN_READY_MATCHED: 200,

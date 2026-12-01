@@ -1,4 +1,6 @@
 # Lint and format staged files, typecheck everything, then run the whole test suite once.
-pnpm exec lint-staged
+# --max-arg-length: on Windows the linters run through cmd.exe, which refuses a command line over
+# 8191 characters; 67 files under this repo's long path went over it. The files go in chunks.
+pnpm exec lint-staged --max-arg-length 4000
 pnpm typecheck
 pnpm exec vitest run

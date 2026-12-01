@@ -258,9 +258,14 @@ const noDatabase = {
   message: 'This API has no database, so it runs no pipeline',
 };
 
+/** What a live raise or an upload answers while the kill switch is on (LIVE_RAISES=off). */
+export const LIVE_PAUSED_MESSAGE =
+  'Live raises are paused on this demo, so it stays quick for everyone. Watch a recorded run instead: it replays a real raise of the same app.';
+
 export function projectRoutes(
   store: ProjectStore,
-  opts: { createPerMinute: number; pipeline?: Pipeline },
+  /** liveRaises false: the kill switch is on, and only recorded runs are raised. */
+  opts: { createPerMinute: number; pipeline?: Pipeline; liveRaises?: boolean },
 ) {
   const plugin: FastifyPluginAsyncZod = async (app) => {
     app.setErrorHandler((err, _req, reply) => {
@@ -290,11 +295,20 @@ export function projectRoutes(
           summary: 'Raise a dead app: create a project from a Graveyard app or an upload',
           tags: ['projects'],
           body: CreateProjectSchema,
-          response: { 201: ProjectSchema, 400: ErrorSchema, 429: ErrorSchema, 501: ErrorSchema },
+          response: {
+            201: ProjectSchema,
+            400: ErrorSchema,
+            429: ErrorSchema,
+            501: ErrorSchema,
+            503: ErrorSchema,
+          },
         },
       },
       async (req, reply) => {
         const body = req.body;
+        // The kill switch (LIVE_RAISES=off): only recorded runs.
+        if (opts.liveRaises === false && (body.source === 'upload' || body.mode !== 'recorded'))
+          return reply.code(503).send({ error: 'LIVE_PAUSED', message: LIVE_PAUSED_MESSAGE });
         if (body.source === 'upload')
           return reply.code(501).send({
             error: 'NOT_YET',
