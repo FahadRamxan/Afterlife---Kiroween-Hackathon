@@ -2,7 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 // BASE_URL set = test a deployed site (prod smoke workflow), so start no local servers.
 const remote = process.env.BASE_URL;
-const baseURL = remote ?? 'http://localhost:3000';
+// E2E_WEB_PORT: another port for the web when 3000 is taken by something else on the machine.
+// Cookies ignore ports, so the tests that set one for localhost:3000 still work.
+const webPort = process.env.E2E_WEB_PORT ?? '3000';
+const baseURL = remote ?? `http://localhost:${webPort}`;
 const apiURL = 'http://localhost:4000';
 // A fake microphone, so the séance's voice recording can be tested (Prompt 31).
 const chrome = {
@@ -62,7 +65,8 @@ export default defineConfig({
           url: baseURL,
           reuseExistingServer: !process.env.CI,
           timeout: 180_000,
-          env: { NEXT_PUBLIC_API_URL: apiURL },
+          // Next.js takes its port from PORT (dev and start).
+          env: { NEXT_PUBLIC_API_URL: apiURL, PORT: webPort },
         },
       ],
 });

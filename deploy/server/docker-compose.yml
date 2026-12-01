@@ -1,0 +1,69 @@
+# The API, the worker and their Postgres on one server (Prompt 84), behind Caddy for HTTPS. The
+# website is on Vercel. setup.sh writes .env next to this file (a new database password and
+# certificate key, never shown); run it rather than `docker compose` by hand.
+name: afterlife
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: afterlife
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run setup.sh to write .env}
+      POSTGRES_DB: afterlife
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U afterlife -d afterlife']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: { context: ../.., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PORT: '4000'
+      DATABASE_URL: ${DATABASE_URL:?run setup.sh to write .env}
+      WEB_ORIGINS: ${WEB_ORIGINS:?set WEB_ORIGINS in .env}
+      CERT_PUBLIC_KEY: ${CERT_PUBLIC_KEY:-}
+      LIVE_RAISES: ${LIVE_RAISES:-on}
+      # Caddy, on this Docker network, is the only proxy: trust private addresses only.
+      TRUST_PROXY: '1'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LLM_TOKEN_BUDGET: ${LLM_TOKEN_BUDGET:-200000}
+
+  worker:
+    build: { context: ../.., dockerfile: apps/worker/Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?run setup.sh to write .env}
+      # Signs the Rebirth Certificates; only the worker gets it.
+      CERT_SIGNING_KEY: ${CERT_SIGNING_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_TOKEN_BUDGET: ${LLM_TOKEN_BUDGET:-200000}
+      JSDOS_POOL_SIZE: ${JSDOS_POOL_SIZE:-2}
+      PROVE_LANES: ${PROVE_LANES:-2}
+    # Headless Chromium runs the old DOS apps; it wants more shared memory than Docker's 64 MB.
+    shm_size: 1gb
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      API_HOST: ${API_HOST:?run setup.sh to write .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -130,6 +130,7 @@ describe('numericOverflow', () => {
         (balances) => {
           const records = {
             ...barkat.records,
+            'LEDGER.DBF': [],
             'PARTY.DBF': balances.map((b, i) => ({
               deleted: false,
               values: {

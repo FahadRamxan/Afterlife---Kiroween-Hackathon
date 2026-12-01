@@ -64,6 +64,23 @@ describe('screenActions on real Shifa screens', () => {
     });
   });
 
+  // @spec blind-test#2.2 Y to every "(Y/N)" save prompt, also when it is plain text (Prompt 82).
+  it('a "Save? (Y/N)" written as plain text, not a coloured message: Yes first too', () => {
+    const cells = Array.from({ length: 25 }, (_, r) =>
+      [...(r === 20 ? '   Save? (Y/N)' : r === 0 ? ' WEIGH VEHICLE' : '').padEnd(80)].map((ch) => ({
+        code: ch.charCodeAt(0),
+        fg: 7,
+        bg: 0,
+      })),
+    );
+    const m = analyzeScreen(gridFromCells(cells));
+    const text = cells.map((row) => row.map((c) => String.fromCharCode(c.code)).join(''));
+    expect(screenActions(m, text).map((a) => a.kind === 'hint' && [a.keys, a.save])).toEqual([
+      ['Y', true],
+      ['N', false],
+    ]);
+  });
+
   it('a bill with its totals: Save first; Esc is never an exploring action', () => {
     const acts = screenActions(shifa('bill-small/TOTALS'));
     expect(acts).toEqual([

@@ -5,10 +5,10 @@
 import Decimal from 'decimal.js';
 import { DslDate, type Env } from '@afterlife/soul';
 import { ruleName, type Effect, type EffectObservation } from './hypotheses';
-import { envFor, type VerifyEntity } from './verify';
+import { envsFor, type VerifyEntity } from './verify';
 
 /** At most this many candidates for one value. */
-export const MAX_ENUMERATED = 600;
+export const MAX_ENUMERATED = 1500;
 /** Ratios are worked out from at most this many observations (the biggest bases first). */
 const MAX_RATIO_BASES = 4;
 
@@ -57,6 +57,24 @@ const value = (env: Env, ref: string): Decimal | null => {
   return isDec(v) ? new Decimal(v.toString()) : null;
 };
 
+/** The roundest number from lo up to (not) hi: the threshold a programmer wrote (20000, not 18750). */
+export function roundAtLeast(lo: Decimal, hi: Decimal): Decimal {
+  for (let p = new Decimal(10).pow(12); p.gte(0.01); p = p.div(10)) {
+    const x = lo.div(p).ceil().mul(p);
+    if (x.lt(hi)) return x;
+  }
+  return lo;
+}
+
+/** The roundest number over lo, up to hi: the threshold of a ">=" rule. */
+export function roundAbove(lo: Decimal, hi: Decimal): Decimal {
+  for (let p = new Decimal(10).pow(12); p.gte(0.01); p = p.div(10)) {
+    const x = lo.div(p).floor().plus(1).mul(p);
+    if (x.lte(hi)) return x;
+  }
+  return hi;
+}
+
 /**
  * The ratio constants worth trying for `target / base`: the observed ratio to 2 places (a rate
  * such as 0.17), and to 3 places as well. One observation fits a ratio made from it (a fee of
@@ -96,8 +114,7 @@ export function enumerateCandidates(
   opts: { today?: string } = {},
 ): string[] {
   if (!effects.length) return [];
-  const byId = new Map(observations.map((o) => [o.id, o]));
-  const envs = effects.map((e) => envFor(e, byId.get(e.observation)!, entities, opts));
+  const envs = envsFor(effects, observations, entities, opts);
   const out: string[] = [];
   const add = (s: string) => {
     if (out.length < MAX_ENUMERATED && !out.includes(s)) out.push(s);
@@ -147,6 +164,25 @@ export function enumerateCandidates(
   for (const a of refs)
     for (const b of refs)
       for (const c of refs) if (a !== b && a !== c && b !== c) add(`${a} - ${b} + ${c}`);
+  // What is left times or over a third value (Prompt 82): a weighbridge's net weight times a rate,
+  // or over the 40 kg of a maund. In whole rupees, rounded as well.
+  // A field without decimal places (520.00 is money in paisa that happens to be whole).
+  const whole = effects.every((e) => !e.after.includes('.'));
+  // Less a value that was always 0 (a discount on small bills) says nothing: a * c says it.
+  const alwaysZero = new Set(refs.filter((r) => envs.every((e) => value(e, r)?.isZero())));
+  for (const a of refs)
+    for (const b of refs)
+      for (const c of refs)
+        if (a !== b && a !== c && b !== c && !alwaysZero.has(b))
+          for (const x of [`(${a} - ${b}) * ${c}`, `(${a} - ${b}) / ${c}`]) {
+            add(x);
+            if (whole) add(`round(${x}, 0)`);
+          }
+  if (whole) {
+    for (let i = 0; i < refs.length; i++)
+      for (let j = i + 1; j < refs.length; j++) add(`round(${refs[i]} * ${refs[j]}, 0)`);
+    for (const a of refs) for (const b of refs) if (a !== b) add(`round(${a} / ${b}, 0)`);
+  }
 
   // A base times a ratio seen in the observations ("GST is 17% of what is left").
   const bases: { text: string; values: (Decimal | null)[] }[] = [
@@ -175,11 +211,39 @@ export function enumerateCandidates(
       for (const c of ratios(pairs))
         // Always to the paisa: a 1998 program truncated or rounded it, and a value with more
         // places than its field would come out different in the Vessel. Truncation first.
-        found.push(`trunc(${b.text} * ${c}, 2)`, `round(${b.text} * ${c}, 2)`);
+        found.push(
+          ...(whole ? [`round(${b.text} * ${c}, 0)`] : []),
+          `trunc(${b.text} * ${c}, 2)`,
+          `round(${b.text} * ${c}, 2)`,
+        );
     }
     return found;
   };
   for (const s of scaled(() => true)) add(s);
+
+  // A threshold between two constants (Prompt 82): a fee of 100 over 20,000 kg, else 50.
+  const kinds = [...new Set(t.map(tidy))];
+  // Each constant seen in two observations at least: one agrees with any constant.
+  const twice = (k: string) =>
+    new Set(effects.filter((_, i) => tidy(t[i]!) === k).map((e) => e.observation)).size >= 2;
+  if (kinds.length === 2 && !kinds.includes('0') && kinds.every(twice))
+    for (const [low, high] of [kinds, [...kinds].reverse()] as [string, string][])
+      for (const r of refs) {
+        const vs = envs.map((e) => value(e, r));
+        if (vs.some((v) => v === null)) continue;
+        const off = vs.filter((_, i) => tidy(t[i]!) === low) as Decimal[];
+        const on = vs.filter((_, i) => tidy(t[i]!) === high) as Decimal[];
+        const maxOff = Decimal.max(...off);
+        const minOn = Decimal.min(...on);
+        if (!maxOff.lt(minOn)) continue;
+        for (const [op, at] of [
+          ['>', roundAtLeast(maxOff, minOn)],
+          ['>', maxOff],
+          ['>=', roundAbove(maxOff, minOn)],
+          ['>=', minOn],
+        ] as [string, Decimal][])
+          add(`if ${r} ${op} ${tidy(at)} then ${high} else ${low}`);
+      }
 
   // A threshold: the value is 0 below it and something else above it (10% off over Rs 5,000).
   const zero = t.map((x) => x.isZero());

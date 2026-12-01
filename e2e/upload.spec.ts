@@ -63,6 +63,23 @@ test.describe('upload your own dead app', () => {
     });
     // Booted at the chosen clock: the title bar shows its date.
     await expect(page.getByTestId('live-screen')).toContainText('15/07/98');
+    // Prompt 82: the owner records a séance on the uploaded app too, from the bundle the server
+    // built, and it belongs to this project.
+    const section = page.getByRole('region', { name: 'Record a séance' });
+    await section.getByRole('button', { name: 'Record a séance' }).click();
+    await expect(section.getByTestId('seance-screen')).toHaveText('MAIN MENU', { timeout: 60_000 });
+    await section
+      .getByRole('application', { name: 'SHIFA (uploaded) keyboard: type here' })
+      .click();
+    await page.keyboard.press('2');
+    await section.getByRole('button', { name: 'Save the séance (1 action)' }).click({
+      timeout: 30_000,
+    });
+    const saved = section.getByTestId('seance-saved');
+    await expect(saved).toHaveText(/^Saved as session [0-9a-f-]{36}\.$/);
+    const session = (await saved.innerText()).match(/[0-9a-f-]{36}/)![0];
+    const body = await (await page.request.get(`${API}/api/sessions/${session}`)).json();
+    expect(body).toMatchObject({ projectId: 'my-shop', raisedProjectId: id });
     await page.request.delete(`${API}/api/projects/${id}`);
   });
 

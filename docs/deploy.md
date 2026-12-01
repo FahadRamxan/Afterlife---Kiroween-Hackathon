@@ -30,6 +30,7 @@ Secrets go in each host's dashboard only. Never commit `.env` files. Every app h
 
 Plan notes:
 
+- **The kill switch** (Prompt 84): set `LIVE_RAISES=off` on the API to raise only recorded runs. A live raise and an upload then answer 503 with "Live raises are paused on this demo... Watch a recorded run instead", and `/health` shows `"liveRaises": false`. Recorded runs, the owner's Fix (which proves again on the worker) and everything already raised keep working. Use it if the worker is overloaded or a model bill grows; set it back to `on` to allow live raises.
 - The API uses the **free** plan. Free services sleep after 15 minutes idle, and the first request then takes about 30 to 60 seconds. Upgrade to **starter** before judging starts.
 - Render has **no free plan for background workers**. The worker is set to **starter** (paid, 512 MB). Since Prompt 37 it runs the pg-boss job loop; the steps that drive the old app arrive from Prompt 48, so until then it only marks steps "skipped".
 - Worker memory, measured by `pnpm ci:local` (Docker smoke, `docker stats` while both are on the main menu): **2 Shifa emulators at once take 441 MiB** (Node, one Chromium headless shell, two js-dos pages; Docker Desktop on Windows, 19 Nov 2026). That leaves about 70 MB of the starter plan's 512 MB for the job loop and pg-boss, which is too little. Before possession runs in production (Prompt 48), either move the worker to **standard** (2 GB) or run one emulator at a time.
@@ -56,6 +57,23 @@ Plan notes:
 - `https://<api>/health` returns `{"status":"ok","service":"afterlife-api",...}`.
 - The web footer shows a green **API healthy** chip. Amber means `NEXT_PUBLIC_API_URL` is not set. Red means the API is down or `WEB_ORIGINS` does not include the web URL.
 - Run `pnpm smoke:prod https://<vercel-url>`. It runs the Playwright tests tagged `@smoke` against production. (It replaces the `prod-smoke` workflow, because GitHub Actions is off.)
+
+## The free way: one server on AWS credits, and Vercel
+
+What the judges' demo runs on (Prompt 84). Nothing is paid out of pocket: the server comes out of the AWS account's credits, and Vercel's plan is free.
+
+| Part                                   | Where                                  | How                                              |
+| -------------------------------------- | -------------------------------------- | ------------------------------------------------ |
+| `apps/web`                             | Vercel (free)                          | as in step 3 above                               |
+| `apps/api`, `apps/worker`, Postgres 16 | one AWS Lightsail server, 4 GB, Ubuntu | `deploy/server`: Docker Compose, Caddy for HTTPS |
+
+1. **The server:** in Lightsail, create an Ubuntu 24.04 instance (4 GB; `us-east-1`, near most judges), attach a **static IP**, and open **HTTPS (443)** in its IPv4 firewall next to the default HTTP (80, used only to get the certificate) and SSH.
+2. **On the server** (as its launch script, or in Lightsail's browser SSH): `curl -fsSL https://raw.githubusercontent.com/FahadRamxan/Afterlife---Kiroween-Hackathon/main/deploy/server/setup.sh | sudo bash`. It installs Docker and a swap file, clones the repo into `/opt/afterlife`, writes `deploy/server/.env` with a new database password and certificate key pair (never printed), builds both images and starts Postgres, the API, the worker and Caddy. The API's address is `<static-ip-with-dashes>.sslip.io` (no DNS needed); `API_HOST=api.afterlife.matrix-ae.com` before `sudo bash` pins a name instead (an A record to the static IP first). Run the line again to deploy the newest `main`, or after attaching a new static IP.
+3. **Vercel:** `NEXT_PUBLIC_API_URL` = `https://<API_HOST>`, then redeploy.
+4. **CORS:** run the line again with the website's addresses: `curl -fsSL .../setup.sh | sudo WEB_ORIGINS=https://<project>.vercel.app,https://afterlife.matrix-ae.com bash`.
+5. **Check:** `https://<API_HOST>/health` answers `{"status":"ok",...,"liveRaises":true}`, the web footer chip is green, and `pnpm smoke:prod https://<web address>` passes.
+
+Secrets stay on the server in `deploy/server/.env` (only root can read it); the signing key reaches the worker container only. The data lives in the `pgdata` volume on the server's disk.
 
 ## Local checks before deploying
 

@@ -6,7 +6,7 @@ import { MemoryLlmCallLog } from '../llm/log';
 import { CrewLlm } from '../llm/runtime';
 import type { LlmRequest } from '../llm/types';
 import { guideFromSeance } from './guide';
-import { possess, type PossessorObservation } from './possessor';
+import { clearKeys, possess, type PossessorObservation } from './possessor';
 import { bootMiniShop } from './testing/mini-shop';
 import { dataValueChooser, llmValueChooser } from './values';
 
@@ -100,6 +100,30 @@ describe('possess on the mini shop', () => {
     },
     HEAVY,
   );
+
+  // @spec blind-test#2.1 Never a refused value twice; clear the field first (Prompt 82).
+  it(
+    'never types a value the app refused twice, and clears the field before typing again',
+    async () => {
+      // A chooser that keeps proposing the code the app refuses.
+      const values = {
+        source: 'data' as const,
+        choose: async (ctx: Parameters<typeof dataValueChooser.choose>[0]) =>
+          ctx.field.label === 'Code' && !ctx.tried.includes('NOPE')
+            ? 'NOPE'
+            : ctx.field.label === 'Code' && ctx.tried.length < 3
+              ? 'NOPE'
+              : dataValueChooser.choose(ctx),
+      };
+      const { seen } = await run({ values, maxActions: 60 });
+      expect(seen.filter((o) => o.label === 'Code = NOPE')).toHaveLength(1);
+    },
+    HEAVY,
+  );
+  it('clears a field by going to its end and pressing Backspace once per character', () => {
+    expect(clearKeys(4)).toBe('{End}{Backspace}{Backspace}{Backspace}{Backspace}');
+    expect(clearKeys(0)).toBe('');
+  });
 
   it(
     'gives up a walk that no longer leads where it did (found recording Shifa)',

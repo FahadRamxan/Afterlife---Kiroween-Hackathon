@@ -1,7 +1,7 @@
 import { printKeys } from '@afterlife/emulator';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { actionTimes, keyFromEvent, thumbnailSize } from './seance';
+import { actionTimes, keyFromEvent, thumbnailSize, uploadSeance } from './seance';
 
 describe('actionTimes (Prompt 50)', () => {
   it('counts from the voice note when there is one, else from the séance', () => {
@@ -97,5 +97,28 @@ describe('thumbnailSize', () => {
   it('keeps the 8:5 shape of a 640x400 or 720x400 screen', () => {
     expect(thumbnailSize(640, 400, 160)).toEqual({ width: 160, height: 100 });
     expect(thumbnailSize(720, 400, 160)).toEqual({ width: 160, height: 89 });
+  });
+});
+
+// @spec blind-test#5.1 Séances on uploaded apps (Prompt 82).
+describe('uploadSeance', () => {
+  it('boots the upload from the API, under a séance id made from its file name', () => {
+    expect(
+      uploadSeance('http://localhost:4000/', {
+        id: '0192f5a0-0000-7000-8000-000000000001',
+        sourceApp: 'Kanta v1.2.zip',
+      }),
+    ).toEqual({
+      bundle: 'http://localhost:4000/api/uploads/0192f5a0-0000-7000-8000-000000000001/bundle',
+      seanceId: 'kanta-v1-2',
+    });
+  });
+  it('property: the séance id is always one the API takes', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 80 }), (name) => {
+        const { seanceId } = uploadSeance('http://x', { id: 'p', sourceApp: name });
+        expect(seanceId).toMatch(/^[a-z0-9][a-z0-9-]{0,63}$/);
+      }),
+    );
   });
 });

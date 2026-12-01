@@ -2,7 +2,7 @@
 import { parseKeys } from '@afterlife/emulator';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MacroError, expandMacro, isMacro, macroFields } from './macro';
+import { MacroError, expandMacro, isMacro, macroFields, typedAs } from './macro';
 
 const BILL = '{@CUST_ID}{Enter}{lines}{#CODE}{Enter}{#QTY}{Enter}{/lines}{Enter}{F2}';
 
@@ -55,5 +55,39 @@ describe('macroFields and isMacro', () => {
     expect(isMacro('{Enter}{F2}')).toBe(false);
     for (const bad of ['{#CODE}', '{lines}{#CODE}', '{/lines}', '{lines}{lines}{/lines}{/lines}'])
       expect(() => macroFields(bad), bad).toThrow(MacroError);
+  });
+});
+
+// Review of Prompt 82: Iqra's fee month is typed 032001 and stored 200103. The macro says how it
+// is typed, so a stored value fills it in the way the old app takes it.
+describe('a field typed in another form than it is stored', () => {
+  const PAY = '{@STU_ID}{Enter}{@FEE_MONTH:MMYYYY}{Enter}{F2}';
+
+  it('fills in a stored month or day the way the owner types it', () => {
+    expect(expandMacro(PAY, { values: { STU_ID: 'S0001', FEE_MONTH: '200103' } })).toBe(
+      'S0001{Enter}032001{Enter}{F2}',
+    );
+    expect(typedAs('MM/YYYY', '200103')).toBe('03/2001');
+    expect(typedAs('DD/MM/YYYY', '19980715')).toBe('15/07/1998');
+    expect(typedAs('DD-MM-YYYY', '19980715')).toBe('15-07-1998');
+    expect(
+      expandMacro('{lines}{#EXPIRY:DD/MM/YYYY}{Enter}{/lines}', {
+        lines: [{ EXPIRY: '20030501' }],
+      }),
+    ).toBe('01/05/2003{Enter}');
+  });
+
+  it('leaves a value that is not in the stored form as it is (already typed, or blank)', () => {
+    expect(typedAs('MMYYYY', '032001')).toBe('032001');
+    expect(typedAs('MMYYYY', '')).toBe('');
+    expect(typedAs('DD/MM/YYYY', '15/07/1998')).toBe('15/07/1998');
+    expect(typedAs(undefined, '200103')).toBe('200103');
+  });
+
+  it('asks for the field by its name, and is still a macro', () => {
+    expect(macroFields(PAY)).toEqual({ record: ['STU_ID', 'FEE_MONTH'], line: [] });
+    expect(isMacro(PAY)).toBe(true);
+    // A format it does not know is not a field: the braces stay plain keys and nothing is asked.
+    expect(macroFields('{@FEE_MONTH:YYMM}')).toEqual({ record: [], line: [] });
   });
 });

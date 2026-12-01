@@ -20,6 +20,7 @@ import {
   nextId,
   parseExpr,
   recordEnv,
+  appliesTo,
   type Action,
   type Entity,
   type Env,
@@ -170,15 +171,18 @@ function plan(soul: Soul, action: Action): Plan {
   const lNames = L ? new Set([ruleName(L.id), LINE_NAME]) : new Set<string>();
   const lineLinks = L ? links(L, H) : [];
   const lineLookupNames = new Set(lineLinks.map((l) => ruleName(l.entity.id)));
-  const parsed = soul.rules.map((rule) => {
-    try {
-      return { rule, ast: parseExpr(rule.expression) };
-    } catch (e) {
-      throw new VesselError(
-        `The rule ${rule.id} is not a valid expression: ${(e as Error).message}`,
-      );
-    }
-  });
+  // A rule of another action (Barkat's KIND is "S" on a sale only) is not this action's (Prompt 82).
+  const parsed = soul.rules
+    .filter((rule) => appliesTo(rule, action.id))
+    .map((rule) => {
+      try {
+        return { rule, ast: parseExpr(rule.expression) };
+      } catch (e) {
+        throw new VesselError(
+          `The rule ${rule.id} is not a valid expression: ${(e as Error).message}`,
+        );
+      }
+    });
   const usesLine = (ast: Expr) =>
     refs(ast).some((p) => lNames.has(p[0]!) || lineLookupNames.has(p[0]!));
 
@@ -226,7 +230,11 @@ function plan(soul: Soul, action: Action): Plan {
     } else {
       const u = updates.find((x) => ruleName(x.id) === entityName);
       const f = u && fieldOf(u, fieldName);
-      if (u && f) effects.push({ rule, ast, entity: u, field: f.name, perLine: usesLine(ast) });
+      // Only a field this action changes, when its effect lists them (Prompt 82: Barkat's sale
+      // does not stamp the party's LAST_PAY; its payment does).
+      const listed = action.effects.find((e) => e.kind === 'update' && e.entity === u?.id)?.fields;
+      if (u && f && (!listed?.length || listed.includes(f.name)))
+        effects.push({ rule, ast, entity: u, field: f.name, perLine: usesLine(ast) });
     }
   }
   for (const c of H.counters) {

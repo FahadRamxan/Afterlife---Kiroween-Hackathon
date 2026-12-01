@@ -7,7 +7,13 @@
 import type { DbfValue, SnapshotDiff } from '@afterlife/dbf';
 import { parseKeys, printKeys } from '@afterlife/emulator';
 import { ScreenModelSchema, type ScreenModel } from '@afterlife/screen';
-import { expandMacro, type Action, type Entity, type ReceiptLayout } from '@afterlife/soul';
+import {
+  expandMacro,
+  type Action,
+  type Entity,
+  type ReceiptLayout,
+  type TypedFormat,
+} from '@afterlife/soul';
 import { activeField } from '../possessor/actions';
 import { inferReceipt } from './receipt';
 
@@ -40,7 +46,8 @@ export function stepFromObservation(o: {
 }): ActionStep {
   const before = o.screenBefore as ScreenRecordLike;
   const after = o.screenAfter as ScreenRecordLike;
-  const f = before.model ? activeField(before.model, before.text) : null;
+  // A recorded run may keep a screen without its fields.
+  const f = before.model?.fields ? activeField(before.model, before.text) : null;
   const model = ScreenModelSchema.safeParse(before.model);
   return {
     id: o.id,
@@ -115,8 +122,31 @@ export function sameValue(typed: string, stored: DbfValue | undefined): boolean 
   const a = typed.trim();
   const b = str(stored);
   if (a.toUpperCase() === b.toUpperCase()) return true;
+  // A month or a date as the owner types it and as dBASE stores it (Prompt 82: Iqra's fee month
+  // 032001 is stored 200103).
+  const month = /^(\d{2})\/?(\d{4})$/.exec(a);
+  if (month && b === `${month[2]}${month[1]}`) return true;
+  const day = /^(\d{2})[/-](\d{2})[/-](\d{4})$/.exec(a);
+  if (day && b === `${day[3]}${day[2]}${day[1]}`) return true;
   if (/^-?\d+(\.\d+)?$/.test(a) && /^-?\d+(\.\d+)?$/.test(b)) return Number(a) === Number(b);
   return false;
+}
+
+/**
+ * How a typed month or day was written when the app stores it another way (032001 stored as
+ * 200103 is MMYYYY), or null when it was stored as typed. The macro keeps it ({@FEE_MONTH:MMYYYY})
+ * so that whoever fills the macro with stored values types them the way the app takes them.
+ */
+export function typedFormat(typed: string, stored: DbfValue | undefined): TypedFormat | null {
+  const a = typed.trim();
+  const b = str(stored);
+  if (a.toUpperCase() === b.toUpperCase()) return null;
+  const month = /^(\d{2})(\/?)(\d{4})$/.exec(a);
+  if (month && b === `${month[3]}${month[1]}`) return month[2] ? 'MM/YYYY' : 'MMYYYY';
+  const day = /^(\d{2})([/-])(\d{2})\2(\d{4})$/.exec(a);
+  if (day && b === `${day[4]}${day[3]}${day[1]}`)
+    return day[2] === '/' ? 'DD/MM/YYYY' : 'DD-MM-YYYY';
+  return null;
 }
 
 export type Shape = {
@@ -171,7 +201,13 @@ export function macroOf(steps: ActionStep[], shape: Shape): string | null {
     step: ActionStep;
     rest: string;
     typed: string;
-    to: { scope: 'record' | 'line'; field: string; line: number } | null;
+    to: {
+      scope: 'record' | 'line';
+      field: string;
+      line: number;
+      /** Typed in another form than stored (a month, a day). */
+      format: TypedFormat | null;
+    } | null;
   };
   const mapped: Mapped[] = [];
   let line = 0;
@@ -189,7 +225,13 @@ export function macroOf(steps: ActionStep[], shape: Shape): string | null {
       ) =>
         fields
           .filter((f) => sameValue(s.typed, values[f]))
-          .map((f) => ({ scope, field: f, line: at, score: labelScore(step.field!, f) }));
+          .map((f) => ({
+            scope,
+            field: f,
+            line: at,
+            score: labelScore(step.field!, f),
+            format: typedFormat(s.typed, values[f]),
+          }));
       const options = [
         ...fit(
           'record',
@@ -214,7 +256,7 @@ export function macroOf(steps: ActionStep[], shape: Shape): string | null {
       const best = options[0];
       // Only a field its label names: a blank Enter on Code is not the blank customer.
       if (best && best.score > 0) {
-        to = { scope: best.scope, field: best.field, line: best.line };
+        to = { scope: best.scope, field: best.field, line: best.line, format: best.format };
         if (best.scope === 'line') {
           line = best.line;
           assigned[line]!.add(best.field);
@@ -226,7 +268,9 @@ export function macroOf(steps: ActionStep[], shape: Shape): string | null {
   const lineSteps = mapped.map((m, i) => ({ m, i })).filter((x) => x.m.to?.scope === 'line');
   let macro: string;
   const piece = (m: Mapped) =>
-    m.to ? `{${m.to.scope === 'record' ? '@' : '#'}${m.to.field}}${m.rest}` : m.step.keys;
+    m.to
+      ? `{${m.to.scope === 'record' ? '@' : '#'}${m.to.field}${m.to.format ? `:${m.to.format}` : ''}}${m.rest}`
+      : m.step.keys;
   if (!lineSteps.length) {
     if (shape.lineRecords.length) return null;
     macro = mapped.map(piece).join('');
@@ -250,11 +294,21 @@ export function macroOf(steps: ActionStep[], shape: Shape): string | null {
       .map(piece)
       .join('')}`;
   }
+  // Filled in as everyone else fills it: with the values as stored. A field with a typed format
+  // must then give back exactly what was typed (200103 typed as 032001).
   const values: Record<string, string> = {};
   const lines: Record<string, string>[] = shape.lineRecords.map(() => ({}));
+  const value = (m: Mapped) =>
+    m.to!.format
+      ? str(
+          m.to!.scope === 'record'
+            ? shape.record[m.to!.field]
+            : shape.lineRecords[m.to!.line]![m.to!.field],
+        )
+      : m.typed;
   for (const m of mapped)
-    if (m.to?.scope === 'record') values[m.to.field] = m.typed;
-    else if (m.to) lines[m.to.line]![m.to.field] = m.typed;
+    if (m.to?.scope === 'record') values[m.to.field] = value(m);
+    else if (m.to) lines[m.to.line]![m.to.field] = value(m);
   const canon = (k: string) => printKeys(parseKeys(k));
   try {
     if (canon(expandMacro(macro, { values, lines })) !== canon(steps.map((s) => s.keys).join('')))
@@ -281,6 +335,15 @@ export function inferActions(
   entities: Entity[],
   opts: { tables?: Record<string, { values: Record<string, DbfValue> }[]> } = {},
 ): Action[] {
+  return inferActionSaves(steps, entities, opts).actions;
+}
+
+/** The actions, and which action each save was (step id to action id, Prompt 82). */
+export function inferActionSaves(
+  steps: ActionStep[],
+  entities: Entity[],
+  opts: { tables?: Record<string, { values: Record<string, DbfValue> }[]> } = {},
+): { actions: Action[]; saves: Map<string, string> } {
   type Group = {
     key: string;
     title: string;
@@ -291,6 +354,7 @@ export function inferActions(
     lineFields: Set<string>;
     updates: Map<string, { entity: Entity; fields: Set<string> }>;
     receipts: ReceiptLayout[];
+    saves: string[];
   };
   const groups: Group[] = [];
   steps.forEach((save, i) => {
@@ -310,9 +374,11 @@ export function inferActions(
         lineFields: new Set(),
         updates: new Map(),
         receipts: [],
+        saves: [],
       };
       groups.push(g);
     }
+    g.saves.push(save.id);
     // The bill as the screen showed it when it was saved (Prompt 61).
     const receipt = save.model ? inferReceipt(save.model, shape, entities, opts.tables) : null;
     if (receipt) g.receipts.push(receipt);
@@ -346,7 +412,8 @@ export function inferActions(
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
-  return groups.map((g) => {
+  const saves = new Map<string, string>();
+  const actions = groups.map((g) => {
     const h = g.shape.header;
     const verb = g.shape.lines ? 'save' : 'add';
     // Two screens that write the same record (a sale and a payment): each is named after its
@@ -356,6 +423,7 @@ export function inferActions(
     let id = base.slice(0, 48);
     for (let n = 2; used.has(id) || !/^[a-z]/.test(id); n++) id = `${base}-${n}`.slice(0, 48);
     used.add(id);
+    for (const s of g.saves) saves.set(s, id);
     const best = [...g.macros].sort((a, b) => a.macro.length - b.macro.length)[0];
     const receipt = mergeReceipts(g.receipts);
     const title = g.title.charAt(0).toUpperCase() + g.title.slice(1).toLowerCase();
@@ -387,6 +455,7 @@ export function inferActions(
       ...(receipt ? { receipt } : {}),
     };
   });
+  return { actions, saves };
 }
 
 /**

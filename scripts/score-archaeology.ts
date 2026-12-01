@@ -22,11 +22,16 @@ import {
   llmClientFrom,
   scoreSentence,
   scoreSoul,
+  inferActionSaves,
+  stepFromObservation,
+  typedFields,
   type EffectObservation,
+  type HiddenRule,
   type LlmClient,
   type Score,
 } from '@afterlife/crew';
-import { readDbf, type SnapshotDiff } from '@afterlife/dbf';
+import { readDbf, type DbfValue, type SnapshotDiff } from '@afterlife/dbf';
+import type { Soul } from '@afterlife/soul';
 import {
   graveyardEvidence,
   graveyardHidden,
@@ -46,17 +51,26 @@ export type ScoreFile = Record<string, SampleScore[]>;
 
 type Recording = {
   steps: { step: string; events: { type: string; payload: Record<string, unknown> }[] }[];
-  observations?: { id: string; keys: string; dbfDiff: SnapshotDiff }[];
+  observations?: {
+    id: string;
+    keys: string;
+    dbfDiff: SnapshotDiff;
+    screenBefore?: unknown;
+    screenAfter?: unknown;
+    hint?: unknown;
+  }[];
+  /** The Soul the recorded run ended with: its actions say which fields the keys type. */
+  soul?: { actions?: Soul['actions'] };
 };
 
+/** A recorded run, from its file. */
+export const readRecording = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Recording;
 const recording = (app: string) =>
-  JSON.parse(
-    readFileSync(path.join(ROOT, 'apps', 'worker', 'recorded', `${app}.json`), 'utf8'),
-  ) as Recording;
+  readRecording(path.join(ROOT, 'apps', 'worker', 'recorded', `${app}.json`));
 
-/** The observations of an app's recorded possession: each key step, with what it changed. */
-export function recordedObservations(app: string): EffectObservation[] {
-  const possess = recording(app).steps.find((s) => s.step === 'possess');
+/** The observations of a recorded possession: each key step, with what it changed. */
+function possessed(rec: Recording): EffectObservation[] {
+  const possess = rec.steps.find((s) => s.step === 'possess');
   return (possess?.events ?? [])
     .filter((e) => e.type === 'observation' && e.payload.diff)
     .map((e, i) => ({
@@ -66,62 +80,107 @@ export function recordedObservations(app: string): EffectObservation[] {
       dbfDiff: e.payload.diff as SnapshotDiff,
     }));
 }
+export const recordedObservations = (app: string) => possessed(recording(app));
 
 /**
- * Every observation of the recorded run, as the Archaeologist saw it: possession, then the probes
- * it had typed into the old app. Possession's alone when the recording kept no observations.
+ * Every observation of a recorded run, as the Archaeologist saw it: possession, then the probes
+ * it had typed into the old app, each starting afresh (Prompt 82). Possession's alone when the
+ * recording kept no observations.
  */
-export function recordedRun(app: string): EffectObservation[] {
-  const kept = recording(app).observations;
-  if (!kept?.length) return recordedObservations(app);
-  return kept.map((o) => ({ id: o.id, keys: o.keys, screenBefore: {}, dbfDiff: o.dbfDiff }));
+function run(rec: Recording): EffectObservation[] {
+  const kept = rec.observations;
+  if (!kept?.length) return possessed(rec);
+  return kept.map((o) => ({
+    id: o.id,
+    keys: o.keys,
+    screenBefore: {},
+    dbfDiff: o.dbfDiff,
+    ...((o.hint as { fresh?: boolean } | undefined)?.fresh ? { fresh: true } : {}),
+  }));
+}
+export const recordedRun = (app: string) => run(recording(app));
+
+/** The .DBF files of a folder, upper case, in name order. */
+function dbfTables(dir: string) {
+  return readdirSync(dir)
+    .filter((f) => /\.DBF$/i.test(f))
+    .sort()
+    .map((f) => ({
+      file: f.toUpperCase(),
+      table: readDbf(new Uint8Array(readFileSync(path.join(dir, f)))),
+    }));
 }
 
 /**
- * A sample's data files, its recorded run and the entities found in it. As in the pipeline, the
- * entities come from possession (the probes come after them, each in a freshly booted app).
+ * An app's data files, its recorded run and the entities found in it. As in the pipeline, the
+ * entities come from possession (the probes come after them, each in a freshly booted app), and
+ * each save is matched to its action by the screen it was typed on.
  */
+async function inputsOf(rec: Recording, dir: string) {
+  const tables = dbfTables(dir);
+  const entities = await detectEntities(
+    tables,
+    possessed(rec).map((o) => o.dbfDiff),
+  );
+  const actions = rec.soul?.actions ?? [];
+  const kept = rec.observations ?? [];
+  const saves = kept.length
+    ? inferActionSaves(
+        kept.map((o) =>
+          stepFromObservation({
+            ...o,
+            screenBefore: o.screenBefore ?? {},
+            screenAfter: o.screenAfter ?? {},
+          }),
+        ),
+        entities,
+      ).saves
+    : new Map<string, string>();
+  const observations = run(rec).map((o) =>
+    saves.has(o.id) ? { ...o, action: saves.get(o.id)! } : o,
+  );
+  return { tables, observations, entities, actions };
+}
+
+/** A sample's data files, its recorded run and the entities found in it. */
 export async function sampleInputs(app: string) {
   const manifest = JSON.parse(
     readFileSync(path.join(ROOT, 'samples', 'graveyard', app, 'manifest.json'), 'utf8'),
   ) as { name: string; dosTime: string };
   const dist = path.join(ROOT, 'samples', 'graveyard', 'dist', app);
-  const tables = readdirSync(dist)
-    .filter((f) => /\.DBF$/i.test(f))
-    .sort()
-    .map((f) => ({
-      file: f.toUpperCase(),
-      table: readDbf(new Uint8Array(readFileSync(path.join(dist, f)))),
-    }));
-  const entities = await detectEntities(
-    tables,
-    recordedObservations(app).map((o) => o.dbfDiff),
-  );
-  return { manifest, tables, observations: recordedRun(app), entities };
+  return { manifest, ...(await inputsOf(recording(app), dist)) };
+}
+
+/** The rules the Archaeologist finds in a recorded run, as the pipeline runs it. */
+async function rulesOf(
+  inputs: Awaited<ReturnType<typeof inputsOf>>,
+  today: string,
+  llm: LlmClient | null,
+  projectId: string,
+) {
+  const crew = llm
+    ? new CrewLlm({ client: llm, log: new MemoryLlmCallLog(), projectId, budgetTokens: 400_000 })
+    : null;
+  // The app's own records for lookups (a bill line's medicine).
+  const records = Object.fromEntries(inputs.tables.map((t) => [t.file, t.table.records]));
+  const { rules } = await inferRules(crew, inputs.entities, inputs.observations, {
+    today,
+    tables: records,
+    typed: typedFields({ entities: inputs.entities, actions: inputs.actions }),
+    actions: inputs.actions,
+  });
+  return rules;
 }
 
 export async function scoreSample(app: string, llm: LlmClient | null): Promise<SampleScore> {
-  const { manifest, tables, observations, entities } = await sampleInputs(app);
-  const crew = llm
-    ? new CrewLlm({
-        client: llm,
-        log: new MemoryLlmCallLog(),
-        projectId: `score-${app}`,
-        budgetTokens: 400_000,
-      })
-    : null;
-  // As the pipeline runs it: the app's own records for lookups (a bill line's medicine).
-  const records = Object.fromEntries(tables.map((t) => [t.file, t.table.records]));
-  const { rules } = await inferRules(crew, entities, observations, {
-    today: manifest.dosTime,
-    tables: records,
-  });
+  const inputs = await sampleInputs(app);
+  const rules = await rulesOf(inputs, inputs.manifest.dosTime, llm, `score-${app}`);
   const score = scoreSoul(
     graveyardHidden(app),
-    { rules, entities },
-    graveyardEvidence(app, entities, manifest.dosTime),
+    { rules, entities: inputs.entities },
+    graveyardEvidence(app, inputs.entities, inputs.manifest.dosTime),
   );
-  return { app, name: manifest.name, observations: observations.length, score };
+  return { app, name: inputs.manifest.name, observations: inputs.observations.length, score };
 }
 
 export async function scoreAll(llm: LlmClient | null): Promise<SampleScore[]> {
@@ -131,6 +190,117 @@ export async function scoreAll(llm: LlmClient | null): Promise<SampleScore[]> {
 }
 
 const pct = (n: number | null) => (n === null ? 'n/a' : `${Math.round(n * 100)}%`);
+
+/**
+ * The holdout (Prompt 82): Madina Computer Kanta, raised as an upload, never on the Graveyard.
+ * Its recorded run sits next to its files; its answers stay outside the repository, in the folder
+ * HOLDOUT_SCORE_DIR names (answers.json and evidence.json), read only here.
+ */
+export const HOLDOUT_DIR = path.join(ROOT, 'samples', 'holdout', 'kanta');
+export const HOLDOUT_RUN = path.join(HOLDOUT_DIR, 'recorded.json');
+
+export type HoldoutAnswers = {
+  app: string;
+  name: string;
+  dosTime: string;
+  knownRules: HiddenRule[];
+};
+export type HoldoutEvidence = {
+  dosTime?: string;
+  observations: EffectObservation[];
+  tables: Record<string, { values: Record<string, DbfValue> }[]>;
+};
+
+const isObject = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x);
+
+/** The score folder: its answers and its evidence, checked for their shape (Prompt 82). */
+export function readHoldoutScoreDir(dir: string): {
+  answers: HoldoutAnswers;
+  evidence: HoldoutEvidence;
+} {
+  const read = (name: string): unknown => JSON.parse(readFileSync(path.join(dir, name), 'utf8'));
+  const a = read('answers.json');
+  const e = read('evidence.json');
+  const bad = (what: string) => new Error(`HOLDOUT_SCORE_DIR: ${what}`);
+  if (!isObject(a) || typeof a.name !== 'string' || typeof a.dosTime !== 'string')
+    throw bad('answers.json needs a name and a dosTime');
+  if (!Array.isArray(a.knownRules)) throw bad('answers.json needs knownRules');
+  const knownRules = a.knownRules.map((r: unknown) => {
+    if (
+      !isObject(r) ||
+      typeof r.id !== 'string' ||
+      !Array.isArray(r.scenarios) ||
+      !isObject(r.truth)
+    )
+      throw bad('each known rule needs an id, scenarios and a truth');
+    return {
+      id: r.id,
+      text: typeof r.text === 'string' ? r.text : '',
+      scenarios: r.scenarios.map(String),
+      truth: r.truth,
+    } as HiddenRule;
+  });
+  if (!isObject(e) || !Array.isArray(e.observations) || !isObject(e.tables))
+    throw bad('evidence.json needs observations and tables');
+  const observations = e.observations.map((o: unknown) => {
+    if (!isObject(o) || typeof o.id !== 'string' || !isObject(o.dbfDiff))
+      throw bad('each observation needs an id and a dbfDiff');
+    return {
+      id: o.id,
+      keys: typeof o.keys === 'string' ? o.keys : '',
+      screenBefore: {},
+      dbfDiff: o.dbfDiff as unknown as SnapshotDiff,
+      ...(typeof o.today === 'string' ? { today: o.today } : {}),
+      ...(o.fresh === true ? { fresh: true } : {}),
+    };
+  });
+  return {
+    answers: {
+      app: typeof a.app === 'string' ? a.app : 'holdout',
+      name: a.name,
+      dosTime: a.dosTime,
+      knownRules,
+    },
+    evidence: {
+      ...(typeof e.dosTime === 'string' ? { dosTime: e.dosTime } : {}),
+      observations,
+      tables: e.tables as HoldoutEvidence['tables'],
+    },
+  };
+}
+
+/** The holdout's score: its recorded run's rules against the answers in the score folder. */
+export async function scoreHoldout(
+  dir: string,
+  llm: LlmClient | null,
+  run: string = HOLDOUT_RUN,
+): Promise<SampleScore> {
+  const { answers, evidence } = readHoldoutScoreDir(dir);
+  const inputs = await inputsOf(readRecording(run), HOLDOUT_DIR);
+  const rules = await rulesOf(inputs, answers.dosTime, llm, 'score-holdout');
+  const score = scoreSoul(
+    answers.knownRules,
+    { rules, entities: inputs.entities },
+    {
+      observations: evidence.observations,
+      entities: inputs.entities,
+      options: { tables: evidence.tables, today: evidence.dosTime ?? answers.dosTime },
+    },
+  );
+  return { app: 'holdout', name: answers.name, observations: inputs.observations.length, score };
+}
+
+/**
+ * What is printed of the holdout: the summary, precision, recall and each id's status. Never a
+ * hidden rule's text or expression, nor what in the Soul matched it.
+ */
+export function holdoutLines(s: SampleScore): string[] {
+  return [
+    `holdout (after the fixes it led to): ${scoreSentence(s.name, s.score)} Precision ${pct(s.score.precision)}, recall ${pct(s.score.recall)}.`,
+    `  ${s.score.rules.map((r) => `${r.id} ${r.status}`).join(', ')}`,
+  ];
+}
 
 /** The README block, from the score file: one line per sample and mode. */
 export function readmeBlock(file: ScoreFile): string {
@@ -182,6 +352,9 @@ async function main() {
     for (const x of s.score.extra)
       console.log(`  extra      ${x.label}${x.verified ? ' (right)' : ''}`);
   }
+  // The holdout, next to the samples, only when its answers are given; never written to a file.
+  const dir = process.env.HOLDOUT_SCORE_DIR;
+  if (dir) for (const line of holdoutLines(await scoreHoldout(dir, llm))) console.log(line);
   if (process.argv.includes('--write')) {
     let file: ScoreFile = {};
     try {

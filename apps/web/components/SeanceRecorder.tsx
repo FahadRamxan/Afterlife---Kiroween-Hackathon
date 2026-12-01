@@ -18,7 +18,8 @@ type Props = {
   projectId: string;
   bundle: string;
   name: string;
-  dosTime: string;
+  /** The old PC's clock; an upload without one boots at js-dos's own. */
+  dosTime?: string;
   /** The raised project this séance belongs to (on /raise/<project id>). */
   raisedProjectId?: string;
   onSaved?: (sessionId: string) => void;
@@ -70,7 +71,7 @@ export function SeanceRecorder({
 }: Props) {
   const t = useTranslations('seance');
   const [url, setUrl] = useState<string | null>(null);
-  const emu = useEmulator(url, { dosTime });
+  const emu = useEmulator(url, dosTime ? { dosTime } : {});
   const c = emu.controller;
   const [message, setMessage] = useState<string | null>(null);
   const grid = useScreenGrid(c, setMessage);

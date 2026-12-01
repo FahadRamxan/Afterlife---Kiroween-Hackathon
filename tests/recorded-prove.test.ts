@@ -29,7 +29,7 @@ const rec = (app: string) =>
   ) as Rec;
 
 describe('the recorded prove step', () => {
-  it.each(['shifa'])('%s: 50 cases, each one an event, every one counted', (app) => {
+  it.each(['shifa', 'barkat'])('%s: 50 cases, each one an event, every one counted', (app) => {
     const r = rec(app);
     const step = r.steps.find((s) => s.step === 'prove')!;
     expect(step.status).toBe('done');
@@ -55,23 +55,30 @@ describe('the recorded prove step', () => {
     expect(o.passed).toBeGreaterThan(25);
     expect(o.counterexample?.reproduced ?? true).toBe(true);
   });
-  // @spec learned-certificates#3.1 Only what was published is proved (Prompt 81): Iqra and Barkat
-  // publish nothing without a model, so no case runs and each action is listed with why.
-  it.each(['iqra', 'barkat'])(
-    '%s: no case proved, every action listed as not reborn yet',
-    (app) => {
-      const r = rec(app);
-      const step = r.steps.find((s) => s.step === 'prove')!;
-      expect(step.status).toBe('done');
-      expect(step.output.numRuns).toBe(0);
-      expect(step.events.filter((e) => e.type === 'proof_case')).toEqual([]);
-      expect(step.output.notReborn!.map((n) => n.actionId)).toEqual(
-        r.soul.actions.map((a) => a.id),
-      );
-      for (const n of step.output.notReborn!) expect(n.reason).toMatch(/^Not reborn yet: /);
-      expect(step.output.certificate).toEqual({
-        reason: 'No action is reborn yet, so there is nothing to prove',
-      });
-    },
-  );
+  // @spec blind-test#5.3 Barkat's two actions are proved (Prompt 82): both are in the proof.
+  it('Barkat: both actions proved, none left out', () => {
+    const r = rec('barkat');
+    const step = r.steps.find((s) => s.step === 'prove')!;
+    expect(step.output.notReborn ?? []).toEqual([]);
+    const proved = new Set(
+      step.events
+        .filter((e) => e.type === 'proof_case')
+        .map((e) => (e.payload as unknown as { actionId: string }).actionId),
+    );
+    expect([...proved].sort()).toEqual(['payment-received', 'sale-on-credit']);
+  });
+  // @spec learned-certificates#3.1 Only what was published is proved (Prompt 81): Iqra publishes
+  // nothing without a model, so no case runs and each action is listed with why.
+  it.each(['iqra'])('%s: no case proved, every action listed as not reborn yet', (app) => {
+    const r = rec(app);
+    const step = r.steps.find((s) => s.step === 'prove')!;
+    expect(step.status).toBe('done');
+    expect(step.output.numRuns).toBe(0);
+    expect(step.events.filter((e) => e.type === 'proof_case')).toEqual([]);
+    expect(step.output.notReborn!.map((n) => n.actionId)).toEqual(r.soul.actions.map((a) => a.id));
+    for (const n of step.output.notReborn!) expect(n.reason).toMatch(/^Not reborn yet: /);
+    expect(step.output.certificate).toEqual({
+      reason: 'No action is reborn yet, so there is nothing to prove',
+    });
+  });
 });
