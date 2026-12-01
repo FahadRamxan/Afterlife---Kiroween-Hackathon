@@ -56,6 +56,8 @@ const RecordedObservation = z.object({
   dbfDiff: z.unknown(),
   durationMs: z.number().int().nonnegative(),
   stable: z.boolean(),
+  /** Where it came from (a probe), and whether the old app was booted afresh for it (Prompt 82). */
+  hint: z.unknown().optional(),
 });
 export const RecordingSchema = z.object({
   app: z.string(),
@@ -169,6 +171,7 @@ async function keepObservations(db: Db, projectId: string, rec: Recording) {
         dbfDiff: o.dbfDiff,
         durationMs: o.durationMs,
         stable: o.stable,
+        ...(o.hint ? { hint: o.hint } : {}),
       })),
     );
   const graph = (
@@ -247,6 +250,7 @@ export async function recordRun(db: Db, projectId: string): Promise<Recording> {
       dbfDiff: o.dbfDiff,
       durationMs: o.durationMs,
       stable: o.stable,
+      ...(o.hint ? { hint: o.hint } : {}),
     })),
     ...(soul ? { soul: soul.ir } : {}),
     app: p.sourceApp,

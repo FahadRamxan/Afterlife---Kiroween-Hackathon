@@ -22,6 +22,10 @@ export type EffectObservation = {
   dbfDiff: SnapshotDiff;
   /** The app's date when this was observed, if not the run's (a scenario run in January 2000). */
   today?: string;
+  /** The first observation after the old app was booted again (a probe): records start afresh. */
+  fresh?: boolean;
+  /** The action this save was (inferActionSaves), when known: rules may hold for one only. */
+  action?: string;
 };
 
 export type Effect = {
@@ -60,6 +64,8 @@ export function effectsOf(
     counters?: { field: string }[];
     fields?: { name: string; type: string }[];
   }[],
+  /** Fields the actions' keys type ("bill-item.QTY"): what the owner typed is not to explain. */
+  typed?: Set<string>,
 ): Effect[] {
   const out: Effect[] = [];
   for (const o of observations)
@@ -74,7 +80,9 @@ export function effectsOf(
           if (skip.has(name)) continue;
           // A date the action wrote (a bill's date): its rule is usually `today`.
           const date = types.get(name) === 'D' && /^\d{8}$/.test(after);
-          if (!date && (!NUMBER.test(after) || !after.includes('.'))) continue;
+          // Whole numbers too (Prompt 82): amounts in whole rupees and weights in kg are common.
+          if (!date && !NUMBER.test(after)) continue;
+          if (typed?.has(`${e.id}.${name}`)) continue;
           out.push({
             observation: o.id,
             file,

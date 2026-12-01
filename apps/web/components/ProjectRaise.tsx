@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { findApp } from '../lib/graveyard';
 import { getProject, type Failure, type Project, type TimelineEvent } from '../lib/projects';
 import type { RaiseTab } from '../lib/raise-tabs';
+import { uploadSeance } from '../lib/seance';
 import { useProjectLive } from '../lib/use-project-live';
 import { ExorcismTab } from './ExorcismTab';
 import { GhostTwinTab } from './GhostTwinTab';
@@ -166,9 +167,22 @@ export function ProjectRaise({ id, initial }: { id: string; initial: RaiseTab })
             : project.source === 'upload'
               ? {
                   soul: <SoulPanel projectId={project.id} events={live.events} />,
-                  // An uploaded app: the virus scan, then possession, live. (Séances on uploads later.)
+                  // An uploaded app: the virus scan, then possession, live, and the owner's
+                  // séances on the same bundle, from the API once it is scanned clean (Prompt 82).
                   possession: (
-                    <LivePanel events={live.events} status={live.status} name={project.name} />
+                    <>
+                      <LivePanel events={live.events} status={live.status} name={project.name} />
+                      {API ? (
+                        <SeanceRecorder
+                          projectId={uploadSeance(API, project).seanceId}
+                          bundle={uploadSeance(API, project).bundle}
+                          name={project.name}
+                          {...(project.dosTime ? { dosTime: project.dosTime } : {})}
+                          raisedProjectId={project.id}
+                          onSaved={refresh}
+                        />
+                      ) : null}
+                    </>
                   ),
                   proof: (
                     <ProofTab projectId={project.id} name={project.name} events={live.events} />

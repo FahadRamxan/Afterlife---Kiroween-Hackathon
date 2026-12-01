@@ -5,7 +5,17 @@
 // not "total - subtotal + discount" while total is "subtotal - discount + GST"). Probes the
 // verifier asks for, and exploration probes for a value that never left 0, are run in the old app
 // between rounds. Used by the worker's archaeology step and by `pnpm score:archaeology`.
-import { parseExpr, type Entity, type Expr, type Rule } from '@afterlife/soul';
+import Decimal from 'decimal.js';
+import type { DbfValue } from '@afterlife/dbf';
+import {
+  macroFields,
+  parseExpr,
+  type Action,
+  type Entity,
+  type Expr,
+  type Rule,
+} from '@afterlife/soul';
+import { constantRules, constantsToConfirm } from './constants';
 import type { CrewLlm } from '../llm/runtime';
 import { LlmSchemaError } from '../llm/runtime';
 import { enumerateCandidates } from './enumerate';
@@ -34,6 +44,10 @@ export type ProbeRun = (probes: RuleProbe[], rules: Rule[]) => Promise<EffectObs
 
 export type InferOptions = VerifyOptions & {
   maxTargets?: number;
+  /** Fields the actions' keys type (typedFields): the owner's input, not a value to explain. */
+  typed?: Set<string>;
+  /** The actions (inferActionSaves): another save of one is typed from its macro. */
+  actions?: Action[];
   signal?: AbortSignal;
   /** Runs probes in the old app; without it the probes are returned, not run. */
   probe?: ProbeRun;
@@ -97,8 +111,16 @@ export function chooseInLayers(
     entities
       .filter((e) => e.foreignKeys.some((fk) => ruleName(fk.references.entity) === entity))
       .map((e) => ruleName(e.id));
+  // A value with a rule per action is "ledger.balance@sale-on-credit" (Prompt 82): a rule of that
+  // action reads it; a rule for every action needs it for each action that has one.
+  const keysOf = (r: string, action: string | undefined) =>
+    action
+      ? [r, `${r}@${action}`].filter(counts)
+      : [r, ...[...targets].filter((t) => t.startsWith(`${r}@`))].filter(counts);
   const needs = (target: string, expression: string): string[] => {
-    const [own, field] = target.split('.');
+    const [base, action] = target.split('@') as [string, string | undefined];
+    const [own, field] = base.split('.');
+    const isChanged = changed.has(target);
     let ast: Expr;
     try {
       ast = parseExpr(expression);
@@ -110,12 +132,12 @@ export function chooseInLayers(
         refsOf(ast).flatMap((r) => {
           const [head, f] = r.split('.');
           // A change uses the value before it: not itself.
-          if (head === own && f === field && changed.has(target)) return [];
-          if (head === 'items')
-            return linesOf(own!)
-              .map((l) => `${l}.${f}`)
-              .filter(counts);
-          return counts(r) && r !== target ? [r] : [];
+          if (head === own && f === field && isChanged) return [];
+          if (head === 'items') return linesOf(own!).flatMap((l) => keysOf(`${l}.${f}`, action));
+          // A new record is worked out before the action changes the others: it reads a changed
+          // value as it was before (a ledger line's BALANCE, the party's balance before the sale).
+          if (!isChanged && keysOf(r, action).some((k) => changed.has(k))) return [];
+          return keysOf(r, action).filter((k) => k !== target);
         }),
       ),
     ];
@@ -220,7 +242,7 @@ export async function inferRules(
   for (let round = 0; ; round++) {
     if (opts.signal?.aborted) throw opts.signal.reason;
     const byTarget = new Map<string, Effect[]>();
-    for (const e of effectsOf(obs, entities)) {
+    for (const e of effectsOf(obs, entities, opts.typed)) {
       const list = byTarget.get(targetOf(e)) ?? [];
       list.push(e);
       byTarget.set(targetOf(e), list);
@@ -237,6 +259,8 @@ export async function inferRules(
     const verifications = new Map<string, Verification & { candidates: number }>();
     const fits = new Map<string, string[]>();
     const changed = new Set<string>();
+    /** Values with a rule per action: their actions. */
+    const split = new Map<string, string[]>();
     for (const [target, effects] of targets) {
       if (opts.signal?.aborted) throw opts.signal.reason;
       if (effects[0]!.kind === 'changed') changed.add(target);
@@ -263,25 +287,68 @@ export async function inferRules(
       // fee, or the fee less a discount of 0 plus it): no rule yet, until another observation.
       if (v.selected && (!v.alsoFit.length || v.selected.evidence.length >= 2))
         fits.set(target, [v.selected.expression, ...v.alsoFit]);
+      const acts = actionsOf(effects, obs);
+      // Seen in one save only (the holdout's one slip): no threshold can show, nor a constant.
+      // Another save of the same action, with another weight, may tell (Prompt 82).
+      if (acts.size === 1 && new Set(effects.map((e) => e.observation)).size === 1)
+        if (!v.selected || v.alsoFit.length) {
+          const p = anotherSave([...acts.keys()][0]!, target, obs, entities, opts.actions);
+          if (p) v.probes.push(p);
+        }
+      // No rule holds for every action: one per action (Prompt 82), Barkat's BALANCE adds on a sale
+      // and subtracts on a payment.
+      if (v.selected || acts.size < 2) continue;
+      split.set(target, [...acts.keys()]);
+      for (const [a, own] of acts) {
+        const key = `${target}@${a}`;
+        if (effects[0]!.kind === 'changed') changed.add(key);
+        const cs = [
+          ...new Set([
+            ...(fromModel.get(target) ?? []).map((c) => c.expression),
+            ...enumerateCandidates(own, obs, entities, verify),
+          ]),
+        ];
+        const va = verifyCandidates(target, cs, obs, entities, { ...verify, action: a });
+        verifications.set(key, { ...va, candidates: cs.length });
+        if (va.selected && (!va.alsoFit.length || va.selected.evidence.length >= 2))
+          fits.set(key, [va.selected.expression, ...va.alsoFit]);
+        else if (va.selected) {
+          // Several rules fit its one save: another save tells them apart.
+          const p = anotherSave(a, target, obs, entities, opts.actions);
+          if (p) va.probes.push(p);
+        }
+      }
     }
     const chosen = chooseInLayers(fits, entities, changed);
-    const rules: Rule[] = [...chosen].map(([target, expression]) => {
-      const v = verifications.get(target)!;
+    /** Each rule's key in `chosen` and `verifications` ("ledger.balance@sale-on-credit"). */
+    const keyOf = new Map<Rule, string>();
+    const rules: Rule[] = [...chosen].map(([key, expression]) => {
+      const [target, action] = key.split('@') as [string, string | undefined];
+      const v = verifications.get(key)!;
       const why = fromModel
         .get(target)
         ?.find((c) => c.expression === expression)
         ?.why.trim();
-      return {
-        id: target.replace(/[._]/g, '-').slice(0, 48),
-        kind: changed.has(target) ? 'effect' : 'compute',
+      const rule: Rule = {
+        id: `${target.replace(/[._]/g, '-')}${action ? `-${action}` : ''}`.slice(0, 48),
+        kind: changed.has(key) ? 'effect' : 'compute',
         target,
-        en: (why || `The ${target.replace(/[._]/g, ' ')} is ${expression}.`).slice(0, 500),
+        en: (
+          why ||
+          `The ${target.replace(/[._]/g, ' ')} is ${expression}${action ? ` on ${action.replace(/-/g, ' ')}` : ''}.`
+        ).slice(0, 500),
         ur: '',
         expression,
         evidence: v.selected!.evidence,
         confidence: v.selected!.confidence,
+        ...(action ? { actions: [action] } : {}),
       };
+      keyOf.set(rule, key);
+      return rule;
     });
+    const explained = (target: string) =>
+      chosen.has(target) ||
+      (split.get(target)?.every((a) => chosen.has(`${target}@${a}`)) ?? false);
     // What to try next: the verifier's probes, and for a value that never left 0 (a discount on
     // small bills), bills with a bigger total, which it may depend on.
     const probes = [...verifications.values()].flatMap((v) => v.probes);
@@ -316,16 +383,23 @@ export async function inferRules(
           text: `Try a ${total.target.replace(/[._]/g, ' ')} of ${values.join(', ')}: ${target} was always ${was}.`,
         });
     }
+    // A text one save of an action wrote (KIND "S"): another save says whether it is a constant.
+    for (const c of constantsToConfirm(obs, entities, opts.typed)) {
+      const p = anotherSave(c.action, c.target, obs, entities, opts.actions);
+      if (p) probes.push(p);
+    }
     // Each value of a field is asked for once: a probe the old app was already given (or that no
     // bill could make) is not typed again, nor a value of 0 or less, which no bill has.
-    const before = new Set(probed.flatMap((p) => p.values.map((v) => `${p.field}=${v}`)));
+    // Per action too: another sale of 200 is not the payment of 200.
+    const said = (p: RuleProbe, v: string) => `${p.actionId ?? ''}|${p.field}=${v}`;
+    const before = new Set(probed.flatMap((p) => p.values.map((v) => said(p, v))));
     const asked: RuleProbe[] = [];
     for (const p of probes) {
       const values = p.values.filter(
         (v) =>
           Number(v) > 0 &&
-          !before.has(`${p.field}=${v}`) &&
-          !asked.some((q) => q.field === p.field && q.values.includes(v)),
+          !before.has(said(p, v)) &&
+          !asked.some((q) => q.values.includes(v) && said(q, v) === said(p, v)),
       );
       if (values.length)
         asked.push(
@@ -348,9 +422,9 @@ export async function inferRules(
       obs = [...obs, ...fresh];
     }
     if (done || !fresh.length) {
-      for (const [target] of targets) if (!chosen.has(target)) unexplained.push(target);
+      for (const [target] of targets) if (!explained(target)) unexplained.push(target);
       for (const r of rules) {
-        const v = verifications.get(r.target!)!;
+        const v = verifications.get(keyOf.get(r)!)!;
         await opts.found?.(r, v);
         await log(
           `${r.target} = ${r.expression}: explains all ${v.effects} values in ${r.evidence.length} observations (confidence ${Math.round(r.confidence * 100)}%)`,
@@ -365,7 +439,113 @@ export async function inferRules(
           'warn',
         );
       }
-      return { rules, probes: asked, probed, added, targets: targets.length, unexplained };
+      // A text every save of an action writes, that no key types (Barkat's KIND).
+      const constants = constantRules(obs, entities, opts.typed).filter(
+        (c) => !rules.some((r) => r.target === c.target && sameActions(r, c)),
+      );
+      for (const c of constants) {
+        await opts.found?.(c, {
+          target: c.target!,
+          effects: c.evidence.length,
+          observations: c.evidence.length,
+          checks: [],
+          selected: {
+            expression: c.expression,
+            nodes: 1,
+            evidence: c.evidence,
+            confidence: c.confidence,
+            coverage: 1,
+          },
+          alsoFit: [],
+          probes: [],
+          candidates: 1,
+        });
+        await log(
+          `${c.target} = ${c.expression}: every save${c.actions ? ` of ${c.actions[0]}` : ''} wrote it (${c.evidence.length} observations)`,
+        );
+      }
+      return {
+        rules: [...rules, ...constants],
+        probes: asked,
+        probed,
+        added,
+        targets: targets.length,
+        unexplained,
+      };
     }
   }
+}
+
+const sameActions = (a: Rule, b: Rule) =>
+  !a.actions || !b.actions || a.actions.some((x) => b.actions!.includes(x));
+
+/** The saves of each action among these effects; empty when a save's action is not known. */
+function actionsOf(effects: Effect[], observations: EffectObservation[]): Map<string, Effect[]> {
+  const byId = new Map(observations.map((o) => [o.id, o]));
+  const out = new Map<string, Effect[]>();
+  for (const e of effects) {
+    const a = byId.get(e.observation)?.action;
+    if (!a) return new Map();
+    out.set(a, [...(out.get(a) ?? []), e]);
+  }
+  return out;
+}
+
+const str = (v: DbfValue | undefined) => (v === null || v === undefined ? '' : String(v).trim());
+
+/**
+ * Another save of one action (Prompt 82), as its latest save with its first number typed changed
+ * (twice and half the amount): an action without lines, whose one save several rules fit.
+ */
+export function anotherSave(
+  actionId: string,
+  target: string,
+  observations: EffectObservation[],
+  entities: Entity[],
+  actions: Action[] = [],
+): RuleProbe | null {
+  const action = actions.find((a) => a.id === actionId);
+  if (!action) return null;
+  let typed: { record: string[]; line: string[] };
+  try {
+    typed = macroFields(action.keys);
+  } catch {
+    return null;
+  }
+  if (typed.line.length) return null;
+  const header = action.effects.find((e) => e.kind === 'insert');
+  const entity = entities.find((e) => e.id === header?.entity);
+  if (!entity) return null;
+  const record = [...observations]
+    .reverse()
+    .filter((o) => o.action === actionId)
+    .map(
+      (o) =>
+        Object.entries(o.dbfDiff.tables).find(
+          ([f]) => f.toUpperCase() === entity.file.toUpperCase(),
+        )?.[1].inserted[0]?.values,
+    )
+    .find((r) => r);
+  if (!record) return null;
+  const num = typed.record
+    .map((f) => entity.fields.find((x) => x.name === f))
+    .find((f) => f && (f.type === 'N' || f.type === 'F'));
+  if (!num || !/^\d+(\.\d+)?$/.test(str(record[num.name]))) return null;
+  const v = new Decimal(str(record[num.name]));
+  if (!v.gt(0)) return null;
+  const values = [
+    ...new Set([v.times(2), v.div(2)].map((x) => x.toFixed(num.decimals, Decimal.ROUND_DOWN))),
+  ].filter((x) => Number(x) > 0 && x !== v.toFixed(num.decimals));
+  if (!values.length) return null;
+  const field = `${ruleName(entity.id)}.${num.name.toLowerCase()}`;
+  return {
+    target,
+    field,
+    values,
+    text: `Save another ${action.name.toLowerCase()} with ${num.name} ${values.join(' and ')}: one save does not settle the rule for ${target}.`,
+    actionId,
+    base: Object.fromEntries(
+      typed.record.filter((f) => f !== num.name).map((f) => [f, str(record[f])]),
+    ),
+  };
 }

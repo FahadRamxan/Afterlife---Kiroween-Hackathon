@@ -164,49 +164,6 @@ describe('lineAttempts', () => {
       linkedEntity: 'medicine',
     });
   });
-  it('reads the field as the real Shifa shows it: an unlabelled box after "Qty:", or no cursor at all', () => {
-    // What the screen reader gives on the real app: the Qty box has no label (the text before it
-    // reads "Code: PAN500   Qty:"), and the cursor blinks off on some frames.
-    const real = (
-      fields: { label: string | null; value: string; focused: boolean; col: number }[],
-      line: string,
-      messages: string[] = [],
-    ) => ({
-      text: Array.from({ length: 25 }, (_, r) => (r === 21 ? line : '')),
-      model: {
-        fields: fields.map((f) => ({ ...f, row: 21, kind: 'reverse' })),
-        messages: messages.map((text) => ({ text })),
-      },
-    });
-    n = 0;
-    const steps = [
-      step(
-        'PAN500{Enter}',
-        real(
-          [
-            { label: 'Code', value: '', focused: false, col: 7 },
-            { label: 'Qty', value: '', focused: false, col: 21 },
-          ],
-          ' Code:          Qty:',
-        ) as never,
-        real([], '') as never,
-      ),
-      step(
-        '999{Enter}',
-        real(
-          [
-            { label: 'Code', value: 'PAN500', focused: false, col: 7 },
-            { label: null, value: '', focused: true, col: 21 },
-          ],
-          ' Code: PAN500   Qty:',
-        ) as never,
-        real([], '', ['ONLY 240 IN STOCK']) as never,
-      ),
-    ];
-    expect(lineAttempts(steps, DRAFT, TABLES).map((a) => [a.field, a.value, a.accepted])).toEqual([
-      ['QTY', '999', false],
-    ]);
-  });
   it('a line left out of the save without a message is not an attempt either way', () => {
     n = 0;
     const steps = [

@@ -25,7 +25,8 @@ const rec = (app: string) =>
   ) as Rec;
 
 describe('the recorded rebirth step', () => {
-  it.each(['shifa'])('%s: published, every action of its Soul passing', (app) => {
+  // @spec blind-test#5.3 Barkat reborn without a model (Prompt 82): KIND and BALANCE per action.
+  it.each(['shifa', 'barkat'])('%s: published, every action of its Soul passing', (app) => {
     const r = rec(app);
     const step = r.steps.find((s) => s.step === 'rebirth')!;
     expect(step.status).toBe('done');
@@ -35,9 +36,9 @@ describe('the recorded rebirth step', () => {
       r.soul!.actions.map((a) => [a.id, true]),
     );
   });
-  // @spec learned-certificates#2.2 Without a model, Iqra's fees and Barkat's balances are the old
-  // app's arithmetic that no rule explains yet (Prompt 81): nothing is published, nothing failed.
-  it.each(['iqra', 'barkat'])(
+  // @spec learned-certificates#2.2 Without a model, Iqra's fees are the old app's arithmetic that
+  // no rule explains yet (Prompt 81): nothing is published, nothing failed.
+  it.each(['iqra'])(
     '%s: done, nothing published, every action not reborn yet with what it misses',
     (app) => {
       const r = rec(app);

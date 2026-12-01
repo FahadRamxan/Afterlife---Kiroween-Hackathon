@@ -8,7 +8,7 @@ import {
   LlmBudgetError,
   PgLlmCallLog,
   detectEntities,
-  inferActions,
+  inferActionSaves,
   loadGraph,
   stepFromObservation,
   inferRules,
@@ -18,6 +18,7 @@ import {
   type Inferred,
   type LlmClient,
   type TableInput,
+  typedFields,
 } from '@afterlife/crew';
 import { readDbf, type SnapshotDiff } from '@afterlife/dbf';
 import { asc, eq, insertSoulVersion, observations, sessions, sql, type Db } from '@afterlife/db';
@@ -103,6 +104,8 @@ export function entitiesStep(deps: {
         screenAfter: observations.screenAfter,
         screenAfterFp: observations.screenAfterFp,
         screenBeforeFp: observations.screenBeforeFp,
+        sessionId: observations.sessionId,
+        hint: observations.hint,
       })
       .from(observations)
       // Possession's observations, and those of the owner's séances on the project.
@@ -130,7 +133,9 @@ export function entitiesStep(deps: {
     const records = Object.fromEntries(tables.map((t) => [t.file, t.table.records]));
     // What the owner does that writes data: the bill they save, the customer they add, with the
     // receipt each save's screen showed (Prompt 61).
-    const actions = inferActions(rows.map(stepFromObservation), entities, { tables: records });
+    const { actions, saves } = inferActionSaves(rows.map(stepFromObservation), entities, {
+      tables: records,
+    });
     for (const a of actions)
       await ctx.log(
         `Action "${a.name}" on ${a.screen}: ${a.effects.map((e) => `${e.kind} ${e.entity}`).join(', ')}, keys ${a.keys}`,
@@ -178,19 +183,33 @@ export function entitiesStep(deps: {
       screens: screensOf(rows),
       actions,
     };
+    // Each boot starts from the data files (Prompt 82): the first step of each séance, and of each
+    // probe typed into a freshly booted old app.
+    const freshAt = (i: number) => {
+      const r = rows[i]!;
+      return Boolean(
+        (r.hint as { fresh?: boolean } | null)?.fresh ||
+        (r.sessionId && r.sessionId !== rows[i - 1]?.sessionId) ||
+        (!r.sessionId && i > 0 && rows[i - 1]?.sessionId),
+      );
+    };
     let found: Inferred | null = null;
     try {
       found = await inferRules(
         llm,
         entities,
-        rows.map((r) => ({
+        rows.map((r, i) => ({
           id: r.id,
           keys: r.keys,
+          ...(freshAt(i) ? { fresh: true } : {}),
+          ...(saves.has(r.id) ? { action: saves.get(r.id)! } : {}),
           screenBefore: r.screenBefore as EffectObservation['screenBefore'],
           dbfDiff: r.dbfDiff as SnapshotDiff,
         })),
         {
           ...(today ? { today } : {}),
+          typed: typedFields(draft),
+          actions,
           tables: records,
           signal: ctx.signal,
           ...(graph && deps.pool
@@ -233,9 +252,11 @@ export function entitiesStep(deps: {
     // Refusals (Prompt 81): what the old app refuses as it is typed (a quantity over the stock),
     // from the steps seen and, when they cannot decide, boundary bills typed into the old app.
     const refusal = await refusalRound({
-      steps: rows.map((r) => ({
+      steps: rows.map((r, i) => ({
         id: r.id,
         keys: r.keys,
+        ...(freshAt(i) ? { fresh: true } : {}),
+
         screenBefore: r.screenBefore as AttemptStep['screenBefore'],
         screenAfter: r.screenAfter as AttemptStep['screenAfter'],
         dbfDiff: r.dbfDiff as SnapshotDiff,
@@ -252,7 +273,7 @@ export function entitiesStep(deps: {
                 action,
                 inputs,
               ),
-            store: async (o, hint) => {
+            store: async (o, hint, fresh) => {
               const [row] = await deps.db
                 .insert(observations)
                 .values({
@@ -266,7 +287,7 @@ export function entitiesStep(deps: {
                   dbfDiff: o.dbfDiff,
                   durationMs: 0,
                   stable: true,
-                  hint: { text: hint, from: 'probe' },
+                  hint: { text: hint, from: 'probe', ...(fresh ? { fresh: true } : {}) },
                 })
                 .returning({ id: observations.id });
               return row!.id;

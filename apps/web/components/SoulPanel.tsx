@@ -10,6 +10,7 @@ import { VesselTryout } from './VesselTryout';
 import { SoulVersions } from './SoulVersions';
 import type { LiveEvent } from '../lib/live';
 import { foundRuleIds, freshRules, typed, typingMs } from '../lib/rule-discovery';
+import { ruleScope } from '../lib/rule-scope';
 import { UrduRules } from './UrduRules';
 import {
   diffRows,
@@ -170,10 +171,10 @@ export function SoulPanel({
         <UrduRules projectId={projectId} soul={soul} events={events} />
         <ol className="mt-2 space-y-3">
           {soul.rules.map((r) => (
-            <RuleCard key={r.id} rule={r} fresh={fresh.has(r.id)} />
+            <RuleCard key={r.id} rule={r} fresh={fresh.has(r.id)} actions={soul.actions} />
           ))}
           {pending.map((r) => (
-            <RuleCard key={r.id} rule={r} fresh />
+            <RuleCard key={r.id} rule={r} fresh actions={soul.actions} />
           ))}
         </ol>
       </section>
@@ -229,7 +230,17 @@ function useTypewriter(text: string, active: boolean) {
   return { text: shown, done: shown === text };
 }
 
-function RuleCard({ rule, fresh = false }: { rule: Rule; fresh?: boolean }) {
+function RuleCard({
+  rule,
+  fresh = false,
+  actions = [],
+}: {
+  rule: Rule;
+  fresh?: boolean;
+  /** The Soul's actions, to name the ones an action rule holds for. */
+  actions?: { id: string; name: string }[];
+}) {
+  const scope = ruleScope(rule, actions);
   const t = useTranslations('raise.soul');
   const urdu = useLocale() === 'ur';
   const [open, setOpen] = useState<string | null>(null);
@@ -280,6 +291,11 @@ function RuleCard({ rule, fresh = false }: { rule: Rule; fresh?: boolean }) {
         <pre className="overflow-x-auto rounded-md bg-graveyard p-2 text-xs" lang="en" dir="ltr">
           <code>{rule.expression}</code>
         </pre>
+        {scope ? (
+          <p data-testid="rule-actions" className="text-sm text-bone/75">
+            {t('onlyFor', { actions: scope })}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2">
             {t('confidence')}

@@ -4,10 +4,11 @@
 // uploaded program never runs anywhere but inside the emulator.
 import { createHash } from 'node:crypto';
 import multipart from '@fastify/multipart';
-import { projects, uploads as uploadsTable, type Db } from '@afterlife/db';
+import { eq, projects, uploads as uploadsTable, type Db } from '@afterlife/db';
 import { DEAD_APP_LIMITS, isDosTime, unpackDeadApp } from '@afterlife/emulator';
 import type { FastifyInstance } from 'fastify';
-import type { Pipeline, Project } from './projects';
+import { z } from 'zod';
+import { LIVE_PAUSED_MESSAGE, type Pipeline, type Project } from './projects';
 
 export type NewUpload = {
   fileName: string;
@@ -20,10 +21,19 @@ export type NewUpload = {
 export interface UploadStore {
   /** Creates the project and its upload row together. */
   create(u: NewUpload): Promise<Project>;
+  /** The js-dos bundle, once the virus scan found the upload clean; null before (Prompt 82). */
+  bundle(projectId: string): Promise<Uint8Array | null>;
 }
 
 export class PgUploadStore implements UploadStore {
   constructor(private readonly db: Db) {}
+  async bundle(projectId: string): Promise<Uint8Array | null> {
+    const [u] = await this.db
+      .select({ status: uploadsTable.status, bundle: uploadsTable.bundle })
+      .from(uploadsTable)
+      .where(eq(uploadsTable.projectId, projectId));
+    return u?.status === 'clean' && u.bundle ? new Uint8Array(u.bundle) : null;
+  }
 
   create(u: NewUpload): Promise<Project> {
     return this.db.transaction(async (tx) => {
@@ -69,12 +79,36 @@ type UploadError = { error: string; message: string; programs?: string[] };
 export function uploadRoutes(
   store: UploadStore | undefined,
   pipeline: Pipeline | undefined,
-  opts: { createPerMinute: number },
+  /** liveRaises false: the kill switch is on, and no upload is taken (it would raise live). */
+  opts: { createPerMinute: number; liveRaises?: boolean },
 ) {
   return async (app: FastifyInstance) => {
     await app.register(multipart, {
       // The zip and, at most, which program starts the app.
       limits: { fileSize: DEAD_APP_LIMITS.maxZipBytes, files: 1, fields: 2 },
+    });
+
+    // The uploaded app's js-dos bundle, for a séance in the browser (Prompt 82). Only once the
+    // virus scan found it clean; the program still runs nowhere but inside the emulator.
+    app.get<{ Params: { id: string } }>('/api/uploads/:id/bundle', async (req, reply) => {
+      if (!z.uuid().safeParse(req.params.id).success)
+        return reply.code(400).send({ error: 'BAD_ID', message: 'Not a project id' });
+      if (!store)
+        return reply.code(503).send({
+          error: 'NO_DATABASE',
+          message: 'This API has no database, so it keeps no uploaded app',
+        });
+      const bundle = await store.bundle(req.params.id);
+      if (!bundle)
+        return reply.code(404).send({
+          error: 'NOT_READY',
+          message: 'No uploaded app here that the virus scan found clean',
+        });
+      return reply
+        .type('application/zip')
+        .header('cache-control', 'private, max-age=300')
+        .header('x-content-type-options', 'nosniff')
+        .send(Buffer.from(bundle));
     });
 
     app.post(
@@ -84,6 +118,11 @@ export function uploadRoutes(
         bodyLimit: DEAD_APP_LIMITS.maxZipBytes + 64 * 1024,
       },
       async (req, reply) => {
+        if (opts.liveRaises === false)
+          return reply.code(503).send({
+            error: 'LIVE_PAUSED',
+            message: LIVE_PAUSED_MESSAGE,
+          } satisfies UploadError);
         if (!store || !pipeline)
           return reply.code(503).send({
             error: 'NO_DATABASE',

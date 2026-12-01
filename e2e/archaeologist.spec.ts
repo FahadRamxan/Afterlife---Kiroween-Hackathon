@@ -11,15 +11,17 @@ const total = (page: import('@playwright/test').Page, field: string) =>
 test('a recorded run’s own Soul, found without a model and probed in the old app, makes a bill', async ({
   page,
 }) => {
-  // A whole recorded run replays first (six steps, about a minute; more on a loaded machine).
-  test.setTimeout(240_000);
+  // A whole recorded run replays first (six steps, about a minute alone). In the full suite it
+  // queues behind the live raises and proofs of other tests: up to 3 minutes, as in
+  // learned-certificates.spec.ts.
+  test.setTimeout(300_000);
   await page.goto('/graveyard');
   await page.getByRole('button', { name: 'Watch a recorded run of Shifa Medical Store' }).click();
   await expect(page).toHaveURL(/\/raise\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   const id = page.url().split('/').at(-1)!;
   await expect(page.getByTestId('steps').getByRole('progressbar')).toHaveAccessibleName(
     /^6 of 6 steps run/,
-    { timeout: 90_000 },
+    { timeout: 180_000 },
   );
 
   // The rules, as the Archaeologist found them: the discount over Rs 5,000 came from the probes.

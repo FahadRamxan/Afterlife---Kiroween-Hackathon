@@ -1,0 +1,8 @@
+# HTTPS for the API, with a Let's Encrypt certificate Caddy gets and renews itself. API_HOST is a
+# name that points at this server: api.afterlife.matrix-ae.com (an A record), or
+# <ip-with-dashes>.sslip.io (for 13.250.1.2: 13-250-1-2.sslip.io), which needs no DNS at all.
+# The live progress WebSocket passes through reverse_proxy as it is.
+{$API_HOST} {
+	encode zstd gzip
+	reverse_proxy api:4000
+}

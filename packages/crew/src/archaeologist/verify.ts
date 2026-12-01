@@ -81,7 +81,75 @@ export type VerifyOptions = {
    * write (the medicine a bill line names) is looked up here, with what the action changed on top.
    */
   tables?: Record<string, { values: Record<string, DbfValue> }[]>;
+  /** Only the effects of this action's saves (Prompt 82): a rule that holds for one action. */
+  action?: string;
 };
+
+type Tables = NonNullable<VerifyOptions['tables']>;
+/**
+ * The app's records as each observation found them (Prompt 82): the data files, with what every
+ * observation before it changed applied in order, and started again at a fresh boot. A rate the
+ * owner changed mid-day is the new rate for the slips after it, the old one for those before.
+ */
+export function tablesAsOf(
+  observations: EffectObservation[],
+  tables: Tables,
+  entities: VerifyEntity[],
+): Map<string, Tables> {
+  const keyOf = new Map(entities.map((e) => [e.file.toUpperCase(), e.key?.[0] ?? '']));
+  const boot = (): Tables =>
+    Object.fromEntries(
+      Object.entries(tables).map(([f, rows]) => [
+        f.toUpperCase(),
+        rows.map((r) => ({ values: { ...r.values } })),
+      ]),
+    );
+  let state = boot();
+  const out = new Map<string, Tables>();
+  for (const o of observations) {
+    if (o.fresh) state = boot();
+    // A copy, so later changes do not reach back into this observation's records.
+    out.set(
+      o.id,
+      Object.fromEntries(
+        Object.entries(state).map(([f, rows]) => [
+          f,
+          rows.map((r) => ({ values: { ...r.values } })),
+        ]),
+      ),
+    );
+    for (const [file, t] of Object.entries(o.dbfDiff.tables)) {
+      const rows = state[file.toUpperCase()];
+      const key = keyOf.get(file.toUpperCase());
+      if (!rows) continue;
+      for (const u of t.updated) {
+        const r = key ? rows.find((x) => text(x.values[key]) === text(u.key)) : undefined;
+        if (r) for (const c of u.changes) r.values[c.field] = c.after;
+      }
+      for (const i of t.inserted) rows.push({ values: { ...i.values } });
+    }
+  }
+  return out;
+}
+
+/** The env of each effect, each with the records as its observation found them. */
+export function envsFor(
+  effects: Effect[],
+  observations: EffectObservation[],
+  entities: VerifyEntity[],
+  opts: VerifyOptions = {},
+): Env[] {
+  const byId = new Map(observations.map((o) => [o.id, o]));
+  const at = opts.tables ? tablesAsOf(observations, opts.tables, entities) : null;
+  return effects.map((e) =>
+    envFor(
+      e,
+      byId.get(e.observation)!,
+      entities,
+      at ? { ...opts, tables: at.get(e.observation) } : opts,
+    ),
+  );
+}
 
 export function envFor(
   effect: Effect,
@@ -124,7 +192,14 @@ export function envFor(
       ),
       ...t.updated.map((u) => ({
         ...(u.key && t.key ? { [t.key.toLowerCase()]: u.key } : {}),
-        ...Object.fromEntries(u.changes.map((c) => [c.field.toLowerCase(), text(c.after)])),
+        // A new record is worked out before the action changes the others (the Vessel's order):
+        // a ledger line's BALANCE sees the party's balance before the sale (Prompt 82).
+        ...Object.fromEntries(
+          u.changes.map((c) => [
+            c.field.toLowerCase(),
+            text(effect.kind === 'inserted' ? c.before : c.after),
+          ]),
+        ),
       })),
     ];
     // The record this one points at (a line's medicine, by CODE), else the one that holds this
@@ -221,6 +296,12 @@ export type RuleProbe = {
   values: string[];
   /** For the Possessor and the owner: "Try a bill subtotal of exactly 5000 and of 5001." */
   text: string;
+  /**
+   * Another save of one action (Prompt 82): its id, and the other values typed with it (the same
+   * party). A rule seen on one save of each action needs a second to tell its candidates apart.
+   */
+  actionId?: string;
+  base?: Record<string, string>;
 };
 
 export type Verification = {
@@ -312,8 +393,11 @@ export function verifyCandidates(
   opts: VerifyOptions = {},
 ): Verification {
   const byId = new Map(observations.map((o) => [o.id, o]));
-  const effects = effectsOf(observations, entities).filter((e) => targetOf(e) === target);
-  const envs = effects.map((e) => envFor(e, byId.get(e.observation)!, entities, opts));
+  const effects = effectsOf(observations, entities).filter(
+    (e) =>
+      targetOf(e) === target && (!opts.action || byId.get(e.observation)?.action === opts.action),
+  );
+  const envs = envsFor(effects, observations, entities, opts);
   const seen = new Set<string>();
   const checks: (CandidateCheck & { ast: Expr | null; order: number })[] = [];
   candidates.forEach((expression, order) => {

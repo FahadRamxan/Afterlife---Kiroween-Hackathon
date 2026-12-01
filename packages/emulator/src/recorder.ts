@@ -51,10 +51,20 @@ export type RecordOptions = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** At most this many more frames, this far apart, are read for the cursor. */
+const BLINK_FRAMES = 3;
+const BLINK_MS = 60;
 /** The current screen, read back from the emulator's pixels. */
 export async function observeScreen(emu: EmulatorController): Promise<ObservedScreen> {
-  const shot = await emu.screenshot();
-  const grid = decodeScreen(shot.rgba, shot.width, shot.height);
+  let shot = await emu.screenshot();
+  let grid = decodeScreen(shot.rgba, shot.width, shot.height);
+  // The cursor blinks: a frame caught with it off shows no field focused (Prompt 82). With fields
+  // on the screen, a few more frames are read for one with the cursor; the layout is the same.
+  for (let i = 0; i < BLINK_FRAMES && !grid.cursor && analyzeScreen(grid).fields.length; i++) {
+    await sleep(BLINK_MS);
+    shot = await emu.screenshot();
+    grid = decodeScreen(shot.rgba, shot.width, shot.height);
+  }
   const model = analyzeScreen(grid);
   return {
     fingerprint: await fingerprint(model),

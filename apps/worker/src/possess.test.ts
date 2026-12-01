@@ -89,7 +89,8 @@ describe('possess (the Possessor, Prompt 48)', () => {
     const r = await possessApp({
       pool: shop,
       bundleFor: () => new Uint8Array([1]),
-      maxActions: 40,
+      // Prompt 82: a refused value is cleared and another typed, so the shop takes more steps.
+      maxActions: 80,
       // The scripted shop redraws at once: no need to wait 300 ms for each screen to settle.
       record: { stableMs: 1, pollMs: 1, maxWaitMs: 50 },
     })(ctx('shifa', events));

@@ -119,6 +119,11 @@ export const RuleSchema = z.object({
   /** The observations that show it (ids from the observations table). */
   evidence: z.array(z.string().min(1).max(64)),
   confidence: z.number().min(0).max(1),
+  /**
+   * The actions it belongs to (Prompt 82): a rule that holds for one action's saves only (Barkat:
+   * KIND is "S" on a sale, "P" on a payment). Absent: every action.
+   */
+  actions: z.array(Id).min(1).optional(),
 });
 
 export const ProvenanceSchema = z.object({
@@ -217,6 +222,8 @@ export const SoulSchema = SoulObject.superRefine((s, ctx) => {
   s.rules.forEach((r, i) => {
     if (r.kind !== 'validate' && !r.target)
       issue(['rules', i, 'target'], `A ${r.kind} rule needs a target`);
+    for (const a of r.actions ?? [])
+      if (!s.actions.some((x) => x.id === a)) issue(['rules', i, 'actions'], `No action ${a}`);
     // The expression must be one the Vessel can run (Prompt 42).
     try {
       parseExpr(r.expression);
@@ -225,6 +232,10 @@ export const SoulSchema = SoulObject.superRefine((s, ctx) => {
     }
   });
 });
+
+/** True when the rule holds for this action: it names it, or names no action (Prompt 82). */
+export const appliesTo = (rule: { actions?: string[] | undefined }, actionId: string) =>
+  !rule.actions || rule.actions.includes(actionId);
 
 export type Soul = z.infer<typeof SoulSchema>;
 export type Entity = z.infer<typeof EntitySchema>;

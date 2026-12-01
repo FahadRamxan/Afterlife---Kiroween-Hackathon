@@ -193,6 +193,7 @@
       "confidence": "Confidence",
       "evidence": "Evidence {n}",
       "noEvidence": "No evidence yet",
+      "onlyFor": "Only on: {actions}",
       "evidenceTitle": "Evidence: what the old app did",
       "evidenceMissing": "This observation could not be found.",
       "keys": "Keys pressed:",
