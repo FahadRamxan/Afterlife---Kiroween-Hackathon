@@ -209,6 +209,28 @@ describe('planHook (review fix: never pass without testing)', () => {
     expect(planHook('pbt-on-oracle-change', {}, R)?.kind).toBe('run');
   });
 
+  it('soul-check runs the soul project for a soul source file', () => {
+    const p = planHook('soul-check', { file_path: 'C:\\repo\\packages\\soul\\src\\dsl.ts' }, R);
+    expect(p).toMatchObject({ kind: 'run', label: '@afterlife/soul' });
+    expect(asRun(p).cmd).toBe('pnpm exec vitest run --project @afterlife/soul');
+  });
+
+  it('soul-check also runs for a golden fixture under packages/soul/src', () => {
+    const p = planHook('soul-check', { file_path: 'packages/soul/src/__golden__/x.json' }, R);
+    expect(p?.kind).toBe('run');
+  });
+
+  it('soul-check skips a file outside packages/soul/src', () => {
+    expect(planHook('soul-check', { file_path: 'packages/dbf/src/x.ts' }, R)?.kind).toBe('skip');
+    expect(planHook('soul-check', { file_path: 'packages/soul/README.md' }, R)?.kind).toBe('skip');
+  });
+
+  it('soul-check with no usable path still runs the soul tests', () => {
+    const p = planHook('soul-check', {}, R);
+    expect(asRun(p).cmd).toBe('pnpm exec vitest run --project @afterlife/soul');
+    expect(asRun(p).note).toContain('No file path');
+  });
+
   it('returns null for hooks it does not plan', () => {
     expect(planHook('spec-sync', {}, R)).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -47,6 +47,118 @@ describe('docs/kiro-formats.md (Prompt 2)', () => {
     );
     expect(checked.length).toBe(8);
     for (const s of checked) expect(s, s.slice(0, 30)).toContain('```');
+  });
+});
+
+const root = resolve(__dirname, '..');
+const power = resolve(root, 'powers/afterlife');
+const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
+
+/** The YAML frontmatter of a Markdown file as raw text, or null when it has none. */
+function frontmatter(md: string): string | null {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(md);
+  return m ? m[1]! : null;
+}
+
+// @spec kiro-power#1 The power's manifest and MCP server.
+// @spec kiro-power#1.1 plugin.json, mcp.json and the launcher.
+// @spec kiro-power#2 The skill.
+// @spec kiro-power#2.1 SKILL.md, the three templates and the README.
+describe('the Afterlife power (Prompt 94)', () => {
+  it('plugin.json has every required field and a kebab-case name', () => {
+    const p = readJson(resolve(power, 'plugin.json'));
+    expect(p.$schema).toBe('https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+    expect(p.name).toBe('afterlife');
+    expect(p.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(p.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(p.description.length).toBeGreaterThan(20);
+    expect(p.author.name).toBe('Matrix AE');
+    expect(p.keywords).toEqual(
+      expect.arrayContaining(['dos', 'dbf', 'legacy', 'resurrect', 'foxpro', 'clipper']),
+    );
+  });
+
+  it('mcp.json runs the afterlife-emulator over stdio, from files that exist', () => {
+    const servers = readJson(resolve(power, 'mcp.json')).mcpServers;
+    const s = servers['afterlife-emulator'];
+    expect(s.type).toBe('stdio');
+    expect(s.command).toBe('node');
+    expect(s.args.length).toBeGreaterThan(0);
+    // ${AFTERLIFE_ROOT} is the user's clone of this repo.
+    for (const a of s.args as string[]) {
+      if (!a.includes('${AFTERLIFE_ROOT}')) continue;
+      expect(existsSync(a.replace('${AFTERLIFE_ROOT}', root)), a).toBe(true);
+    }
+    // The launcher starts the same server as the workspace config.
+    const launcher = readFileSync(
+      resolve(root, 'packages/mcp-emulator/bin/afterlife-emulator.mjs'),
+      'utf8',
+    );
+    const ws = readJson(resolve(root, '.kiro/settings/mcp.json')).mcpServers['afterlife-emulator'];
+    expect(ws.args.at(-1)).toBe('packages/mcp-emulator/src/main.ts');
+    expect(launcher).toContain("import('../src/main.ts')");
+  });
+
+  it('every SKILL.md has name and description frontmatter, and the name is its folder', () => {
+    const skills = readdirSync(resolve(power, 'skills'));
+    expect(skills).toContain('resurrect-legacy-app');
+    for (const s of skills) {
+      const fm = frontmatter(readFileSync(resolve(power, 'skills', s, 'SKILL.md'), 'utf8'));
+      expect(fm, s).not.toBeNull();
+      expect(fm).toMatch(new RegExp(`^name: ${s}$`, 'm'));
+      expect(fm).toMatch(/^description: .{20,}$/m);
+    }
+  });
+
+  it('the skill names every emulator tool and ships the three spec templates', () => {
+    const dir = resolve(power, 'skills/resurrect-legacy-app');
+    const skill = readFileSync(resolve(dir, 'SKILL.md'), 'utf8');
+    for (const t of [
+      'list_apps',
+      'boot_app',
+      'read_screen',
+      'send_keys',
+      'snapshot_data',
+      'diff_data',
+      'read_table',
+      'reset',
+    ])
+      expect(skill).toContain(`\`${t}\``);
+    const ref = (f: string) => readFileSync(resolve(dir, 'references', f), 'utf8');
+    expect(ref('requirements-template.md')).toMatch(/^# Requirements Document/m);
+    expect(ref('requirements-template.md')).toMatch(/WHEN .+ SHALL/);
+    expect(ref('design-template.md')).toMatch(/^## Correctness Properties/m);
+    expect(ref('tasks-template.md')).toMatch(/^## Task Dependency Graph/m);
+  });
+
+  it('the README has the quick start and an example chat', () => {
+    const readme = readFileSync(resolve(power, 'README.md'), 'utf8');
+    expect(readme).toContain('Add Custom Power');
+    expect(readme).toMatch(/^## Quick start/m);
+    expect(readme).toMatch(/^## Example chat/m);
+  });
+});
+
+// @spec kiro-power#3 The custom agent.
+// @spec kiro-power#3.1 proof-reviewer.md and its format.
+describe('the proof-reviewer custom agent (Prompt 94)', () => {
+  const md = readFileSync(resolve(root, '.kiro/agents/proof-reviewer.md'), 'utf8');
+  const fm = frontmatter(md)!;
+
+  it('has name, description, tools and the steering resource', () => {
+    expect(fm).toMatch(/^name: proof-reviewer$/m);
+    expect(fm).toMatch(/^description: .{20,}$/m);
+    expect(fm).toMatch(/^tools: \[.*'read'.*\]$/m);
+    expect(fm).toContain('file://.kiro/steering/**/*.md');
+  });
+
+  it('cannot write: its tools are read and the emulator only', () => {
+    expect(fm).not.toMatch(/'(write|shell|\*)'/);
+  });
+
+  it('its body is the prompt, and covers case, rule and ghost', () => {
+    const body = md.slice(md.indexOf('---', 3) + 3);
+    for (const w of ['counterexample', 'actionId', 'findings', 'ghost']) expect(body).toContain(w);
   });
 });
 
