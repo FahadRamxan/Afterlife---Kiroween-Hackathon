@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "afterlife-emulator": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${AFTERLIFE_ROOT}/packages/mcp-emulator/bin/afterlife-emulator.mjs"],
+      "env": { "AFTERLIFE_ROOT": "${AFTERLIFE_ROOT}" },
+      "autoApprove": ["list_apps", "read_screen", "read_table", "snapshot_data", "diff_data"]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "afterlife",
+  "version": "0.1.0",
+  "description": "Resurrect legacy DOS apps from Kiro chat: drive the old app, diff its DBF data and write the Kiro spec.",
+  "author": { "name": "Matrix AE" },
+  "keywords": ["dos", "dbf", "legacy", "resurrect", "foxpro", "clipper"]
+}
