@@ -12,6 +12,8 @@ Afterlife brings dead DOS business software (Clipper/dBase/FoxPro era) back to l
 
 Built for Kiroween 2026 (category: Resurrection) by Matrix AE.
 
+**Try it live: [afterlife-kiroween.vercel.app](https://afterlife-kiroween.vercel.app).** Open the Graveyard and watch a recorded run of Shifa Medical Store (a real run, replayed and sped up). On its Exorcism tab, fix the Y2K ghost: the server proves the fixed app against the real 1998 program, case by case, and issues a signed Rebirth Certificate you can verify in your browser. The website is on Vercel; the API, the worker and Postgres run on one AWS Lightsail server ([docs/deploy.md](docs/deploy.md)).
+
 ## Layout
 
 - `apps/web`, `apps/api`, `apps/worker`: the Studio, the API and the job worker
