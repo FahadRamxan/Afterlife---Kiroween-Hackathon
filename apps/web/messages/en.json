@@ -15,7 +15,50 @@
     "title": "Afterlife",
     "tagline": "Software that outlives its source code.",
     "subline": "No source code. No developer. Just the .exe.",
-    "cta": "Visit the graveyard"
+    "pitch": "Afterlife rebuilds an old business program as a modern app for the phone, from the program and its data files alone, and proves the new app does what the old one did.",
+    "cta": "Raise a dead app",
+    "how": "How it works",
+    "screen": "Shifa Medical Store (1998), its main menu, waiting for a key",
+    "who": {
+      "title": "Who it is for",
+      "people": "Businesses whose billing program was written long ago by a software house that has since closed. The program still runs every day, and nobody has its source code.",
+      "whyNow": "Why now: in Pakistan, FBR's digital invoicing (S.R.O. 709 and S.R.O. 1413 of 2025) requires every sales-tax-registered business to send each invoice to FBR. A program with no source code cannot be changed to do that.",
+      "dos": "Nobody runs DOS at a shop counter today. DOS is our hardest demo; the market is the old Windows billing programs (FoxPro, Visual Basic 6, Access) whose maker is gone.",
+      "sources": "The sources for these claims"
+    },
+    "steps": {
+      "title": "How it works",
+      "possess": {
+        "name": "Possess",
+        "text": "An agent explores the running program in a DOS emulator, by itself: every menu, every field, the edge values."
+      },
+      "archaeology": {
+        "name": "Archaeology",
+        "text": "It finds the rules from what each key changed in the data files, and checks every rule against everything it saw."
+      },
+      "rebirth": {
+        "name": "Rebirth",
+        "text": "The rules run as a new app for the phone: offline, in Urdu and English, with the old app's keys."
+      },
+      "undertake": {
+        "name": "Undertake",
+        "text": "The old records move across field by field, reconciled to the paisa."
+      },
+      "prove": {
+        "name": "Prove",
+        "text": "Generated cases run on the old app and the new one side by side. With no difference, a signed Rebirth Certificate that anyone can verify."
+      },
+      "exorcise": {
+        "name": "Exorcise",
+        "text": "The old app's own bugs, with evidence from its screens. The owner decides: keep it or fix it."
+      }
+    },
+    "honest": "The three apps in the Graveyard were written by our team in 2026 to simulate 1990s DOS business software, with hidden rules and planted bugs. Afterlife never reads their source, which is how we can score what it finds.",
+    "kiro": {
+      "title": "Built with Kiro",
+      "text": "A Kiro spec for every feature, steering that kept Kiro on our rules, hooks that ran the tests on every save, and our own MCP server that lets Kiro drive a 1998 program by itself.",
+      "link": "How we used Kiro"
+    }
   },
   "graveyard": {
     "title": "The Graveyard",
