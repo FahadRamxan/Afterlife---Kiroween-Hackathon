@@ -164,7 +164,13 @@ function Outcome({ result }: { result: Answer<RuleVerification> }) {
       {v.selected ? (
         <Card data-testid="rule-check-selected" className="border-ectoplasm">
           <p className="text-sm font-semibold text-ectoplasm">{t('selected')}</p>
-          <pre className="mt-1 overflow-x-auto font-mono text-sm" dir="ltr" lang="en">
+          <pre
+            // It can scroll sideways, so the keyboard must reach it too (axe).
+            tabIndex={0}
+            className="mt-1 overflow-x-auto font-mono text-sm"
+            dir="ltr"
+            lang="en"
+          >
             <code>{v.selected.expression}</code>
           </pre>
           <p className="mt-1 text-sm">

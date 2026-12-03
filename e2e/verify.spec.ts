@@ -30,7 +30,7 @@ test('a real certificate verifies in the browser, with its paper, QR code and PD
   await expect(lines).toContainText('every one matching');
   // Prompt 83: a version 2 certificate says which actions it covers, and names its project only
   // by an opaque reference: the project id, which opens the project, is nowhere in it.
-  await expect(lines).toContainText(/Covers: \d+ of \d+ actions?/);
+  await expect(lines).toContainText(/Covers\s*\d+ of \d+ actions?/);
   const file = await (await page.request.get(`${API}/api/certificates/${certId}`)).text();
   const payload = (JSON.parse(file) as { payload: Record<string, unknown> }).payload;
   expect(payload).toMatchObject({ version: 2, ref: expect.stringMatching(/^[0-9a-f]{16}$/) });

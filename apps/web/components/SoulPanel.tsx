@@ -292,7 +292,13 @@ function RuleCard({
           )}
         </p>
         {urdu ? null : ur}
-        <pre className="overflow-x-auto rounded-md bg-graveyard p-2 text-xs" lang="en" dir="ltr">
+        <pre
+          // It can scroll sideways, so the keyboard must reach it too (axe).
+          tabIndex={0}
+          className="overflow-x-auto rounded-md bg-graveyard p-2 text-xs"
+          lang="en"
+          dir="ltr"
+        >
           <code>{rule.expression}</code>
         </pre>
         {scope ? (

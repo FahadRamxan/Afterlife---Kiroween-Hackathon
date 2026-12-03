@@ -231,7 +231,12 @@ export function ProofPanel({
           <div>
             <h4 className="mb-2 text-sm font-semibold">{t('oldSide')}</h4>
             <CRTFrame label={t('oldScreen', { name, index: latest.index })}>
-              <pre data-testid="proof-old-screen" className="overflow-x-auto text-xs leading-tight">
+              <pre
+                data-testid="proof-old-screen"
+                // It can scroll sideways, so the keyboard must reach it too (axe).
+                tabIndex={0}
+                className="overflow-x-auto text-xs leading-tight"
+              >
                 {(latest.screen ?? []).join('\n')}
               </pre>
             </CRTFrame>

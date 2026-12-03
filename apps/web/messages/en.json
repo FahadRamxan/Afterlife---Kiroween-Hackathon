@@ -207,7 +207,7 @@
       "title": "Rebirth steps",
       "progress": "{settled} of {total} steps run{skipped, plural, =0 {} other {, # of them skipped}}",
       "attempts": "attempt {n}",
-      "again": "Run {step} again, alone",
+      "again": "Run again: {step}, alone",
       "againShort": "Run again",
       "status": {
         "pending": "Not reached yet",
@@ -623,11 +623,11 @@
       "sandbox": "FBR-ready (sandbox): from FBR's sandbox, not yet live.",
       "qr": "QR code of the FBR invoice number",
       "rule72": "An FBR invoice can be cancelled or changed only within 72 hours; after that, only with the Commissioner’s approval (Sales Tax General Order 01 of 2026).",
-      "sending": "Sending the invoice to FBR’s sandbox…",
+      "sending": "Getting the FBR invoice number…",
       "waiting": "No network: the invoice waits on this phone and goes to FBR when the phone is back online. Its number then appears here.",
       "refused": "FBR’s checks refused the invoice:",
       "seller": "Seller: {name}, NTN {ntn} (sample values for the demo)",
-      "whyNow": "Your old program cannot issue FBR digital invoices. This one can, with your old rules: every bill gets its FBR invoice number and QR code.",
+      "whyNow": "Your old program cannot issue FBR digital invoices. This one is FBR-ready (sandbox), with your old rules: every bill gets an FBR invoice number and a QR code.",
       "off": "This server does not send FBR invoices yet."
     }
   },

@@ -5,14 +5,14 @@
 // Proof tab says the certificate was issued; the downloaded file verifies with the published key,
 // and fails once a byte of it is changed.
 import { expect, test, type Page } from '@playwright/test';
-import { verifyCertificateText } from '../packages/certificate/src/index';
+import { projectRef, verifyCertificateText } from '../packages/certificate/src/index';
 import { SHIFA_AS_IT_RUNS_SOUL } from '../packages/soul/src/examples/shifa';
 import { API, raiseShifaWithSoul } from './helpers/raise';
 
 const stepStatus = (page: Page, step: string) => page.getByTestId(`step-${step}`);
 
 async function runAgain(page: Page, step: string, attempt: number) {
-  await page.getByRole('button', { name: `Run ${step} again, alone` }).click();
+  await page.getByRole('button', { name: `Run again: ${step}, alone` }).click();
   await expect(stepStatus(page, step)).toContainText(`attempt ${attempt}`, { timeout: 30_000 });
   await expect(stepStatus(page, step)).toHaveAttribute('data-status', 'done', { timeout: 240_000 });
 }
@@ -43,8 +43,10 @@ test('a clean proof on the real app issues a Rebirth Certificate that verifies',
   const v = await verifyCertificateText(text, key.publicKey);
   expect(v.ok).toBe(true);
   if (!v.ok) return;
+  // Version 2 names the project only by an opaque reference, never by its id.
   expect(v.payload).toMatchObject({
-    project: id,
+    version: 2,
+    ref: await projectRef(id),
     app: { name: 'Shifa Medical Store', sourceApp: 'shifa' },
     proof: { cases: 8, failed: 0 },
     reconciliation: { matches: true },
