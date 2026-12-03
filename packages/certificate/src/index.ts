@@ -3,6 +3,8 @@
 export { CanonicalError, canonicalBytes, canonicalize } from './canonical';
 export {
   CertificatePayloadSchema,
+  CertificatePayloadV1Schema,
+  CertificatePayloadV2Schema,
   ISSUER,
   ReconciliationLineSchema,
   SignedCertificateSchema,
@@ -10,6 +12,7 @@ export {
   fromHex,
   keyIdOf,
   newSigningKey,
+  projectRef,
   sha256Hex,
   signCertificate,
   signingKey,
@@ -18,6 +21,7 @@ export {
   verifyCertificate,
   verifyCertificateText,
   type CertificatePayload,
+  type CertificatePayloadV2,
   type SignedCertificate,
   type SigningKey,
   type Verification,

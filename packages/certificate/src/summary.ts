@@ -2,11 +2,26 @@
 // writes into its PDF. The PDF is written by hand (Courier, A4, one page per 60 lines), as the
 // receipt's is: no PDF library, and every character 7-bit so the byte offsets are exact. It
 // carries the signature and key, so a printed copy can still be checked by hand.
-import type { CertificatePayload, SignedCertificate } from './certificate';
+import type { CertificatePayload, CertificatePayloadV2, SignedCertificate } from './certificate';
 
 export type CertificateLine = { label: string; value: string };
 
 const n = (x: number) => new Intl.NumberFormat('en-US').format(x);
+
+/** What a version 2 certificate covers: the actions proved, and those not reborn yet. */
+function coverageLines(p: CertificatePayloadV2): CertificateLine[] {
+  const total = p.coverage.proved.length + p.coverage.notReborn.length;
+  return [
+    {
+      label: 'Covers',
+      value: `${n(p.coverage.proved.length)} of ${n(total)} ${total === 1 ? 'action' : 'actions'}${p.coverage.proved.length ? `: ${p.coverage.proved.map((a) => a.name).join(', ')}` : ''}`,
+    },
+    ...p.coverage.notReborn.map((a) => ({
+      label: '  Not reborn yet',
+      value: `${a.name}: ${a.missing}`,
+    })),
+  ];
+}
 
 /** The certificate in plain English, line by line. */
 export function certificateLines(p: CertificatePayload): CertificateLine[] {
@@ -21,11 +36,12 @@ export function certificateLines(p: CertificatePayload): CertificateLine[] {
     { label: 'Soul', value: `version ${p.soul.version}, SHA-256 ${p.soul.sha256}` },
     {
       label: 'Proof',
-      value: `${n(p.proof.cases)} cases, ${n(p.proof.passed)} the same, ${n(differ)} ${differ === 1 ? 'difference' : 'differences'}, ${n(p.proof.skipped)} skipped${p.proof.accepted ? `, ${n(p.proof.accepted)} accepted as fixed` : ''} (seed ${p.proof.seed})`,
+      value: `${n(p.proof.cases)} cases, ${n(p.proof.passed)} the same, ${n(differ)} ${differ === 1 ? 'difference' : 'differences'}, ${n(p.proof.skipped)} skipped${p.proof.accepted ? `, ${n(p.proof.accepted)} accepted as fixed` : ''}${p.version === 2 && p.proof.reused ? `, ${n(p.proof.reused)} kept from the last proof` : ''} (seed ${p.proof.seed})`,
     },
+    ...(p.version === 2 ? coverageLines(p) : []),
     {
       label: 'Data',
-      value: `${p.reconciliation.lines.length} totals reconciled${p.reconciliation.matches ? ', every one matching' : ''}`,
+      value: `${p.reconciliation.lines.length} totals reconciled${p.reconciliation.matches ? ', every one matching' : ''}${p.version === 2 && !p.data.written ? '; checked, not written: phones had synced sales into the records first' : ''}`,
     },
     ...p.reconciliation.lines.map((l) => ({
       label: `  ${l.table} ${l.total}`,

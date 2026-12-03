@@ -22,30 +22,66 @@ export const ReconciliationLineSchema = z.object({
   ok: z.boolean(),
 });
 
-export const CertificatePayloadSchema = z.object({
+const ProofCountsSchema = z.object({
+  runId: z.string().uuid(),
+  seed: z.number().int(),
+  cases: z.number().int().positive(),
+  passed: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+  /** Cases that differ only as the owner's fixes say they should (Prompt 74). */
+  accepted: z.number().int().nonnegative(),
+});
+
+const COMMON = {
   kind: z.literal('afterlife.rebirth-certificate'),
-  version: z.literal(1),
   id: z.string().uuid(),
   issuedAt: z.iso.datetime(),
-  project: z.string().uuid(),
   app: z.object({ name: z.string(), source: z.string(), sourceApp: z.string() }),
   soul: z.object({ version: z.number().int().positive(), sha256: Hex(32) }),
-  proof: z.object({
-    runId: z.string().uuid(),
-    seed: z.number().int(),
-    cases: z.number().int().positive(),
-    passed: z.number().int().nonnegative(),
-    failed: z.number().int().nonnegative(),
-    skipped: z.number().int().nonnegative(),
-    /** Cases that differ only as the owner's fixes say they should (Prompt 74). */
-    accepted: z.number().int().nonnegative(),
-  }),
   reconciliation: z.object({ matches: z.boolean(), lines: z.array(ReconciliationLineSchema) }),
   /** Differences from the old app the owner chose (Fix), each named: empty for a strict proof. */
   acceptedDivergences: z.array(z.object({ id: z.string(), text: z.string() })),
   issuer: z.object({ name: z.string(), keyId: Hex(8) }),
+};
+
+/** Version 1 (Prompt 71): still verifies, as issued. It names the project by its id. */
+export const CertificatePayloadV1Schema = z.object({
+  ...COMMON,
+  version: z.literal(1),
+  project: z.string().uuid(),
+  proof: ProofCountsSchema,
 });
+
+/**
+ * Version 2 (Prompt 83), what is issued now. It says what it covers and how it was checked:
+ * - `ref`, an opaque reference instead of the project id, which opens all of a project's data;
+ * - `proof.reused`, the cases kept from the last proof rather than run again;
+ * - `coverage`, the actions proved and the actions not reborn yet, each with what it misses;
+ * - `data.written`: false when phones had synced sales first, so the migration was only checked.
+ */
+export const CertificatePayloadV2Schema = z.object({
+  ...COMMON,
+  version: z.literal(2),
+  ref: Hex(8),
+  proof: ProofCountsSchema.extend({ reused: z.number().int().nonnegative() }),
+  coverage: z.object({
+    proved: z.array(z.object({ id: z.string(), name: z.string() })),
+    notReborn: z.array(z.object({ id: z.string(), name: z.string(), missing: z.string() })),
+  }),
+  data: z.object({ written: z.boolean() }),
+});
+
+export const CertificatePayloadSchema = z.discriminatedUnion('version', [
+  CertificatePayloadV1Schema,
+  CertificatePayloadV2Schema,
+]);
 export type CertificatePayload = z.infer<typeof CertificatePayloadSchema>;
+export type CertificatePayloadV2 = z.infer<typeof CertificatePayloadV2Schema>;
+
+/** The opaque reference a version 2 certificate carries for its project: never the id itself. */
+export const projectRef = async (projectId: string) =>
+  (await sha256Hex(new TextEncoder().encode(`afterlife.project:${projectId}`))).slice(0, 16);
 
 export const SignedCertificateSchema = z.object({
   payload: CertificatePayloadSchema,
