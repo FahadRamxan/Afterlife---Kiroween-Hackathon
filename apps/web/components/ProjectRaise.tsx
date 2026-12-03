@@ -105,95 +105,106 @@ export function ProjectRaise({ id, initial }: { id: string; initial: RaiseTab })
           {t('project.recorded')}
         </p>
       ) : null}
-      <StepsList
-        projectId={project.id}
-        events={live.events}
-        {...(app ? { app: { name: app.name, born: app.born, died: app.died } } : {})}
-      />
-      <section aria-labelledby="timeline-heading" className="mt-4">
-        <h2 id="timeline-heading" className="text-sm font-semibold">
-          {t('project.timeline')}
-        </h2>
-        <ol data-testid="timeline" className="mt-1 space-y-1 text-sm">
-          {events.map((e) => (
-            <li key={`${e.kind}-${e.id}`} data-kind={e.kind}>
-              <time dateTime={e.at} lang="en" dir="ltr" className="font-mono text-candle">
-                {e.at.slice(0, 19).replace('T', ' ')}
-              </time>{' '}
-              {t.has(`project.events.${e.kind}`) ? t(`project.events.${e.kind}`) : e.kind}
-              <span lang="en" dir="ltr" className="text-bone/70">
-                {' '}
-                · {e.summary}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <RaiseTabs
-        initial={initial}
-        ownEmpty={
-          possessing
-            ? ['soul', 'possession', 'proof', 'exorcism', 'ghost-twin', 'living-soul']
-            : ['soul', 'proof', 'exorcism', 'ghost-twin', 'living-soul']
-        }
-        panels={
-          app
-            ? {
-                soul: (
-                  <SoulPanel
-                    projectId={project.id}
-                    events={live.events}
-                    app={{ bundle: app.bundle, dosTime: app.dosTime }}
-                  />
-                ),
-                possession: (
-                  <>
-                    <LivePanel events={live.events} status={live.status} name={app.name} />
-                    <SeanceRecorder
-                      projectId={app.id}
-                      bundle={app.bundle}
-                      name={app.name}
-                      dosTime={app.dosTime}
-                      raisedProjectId={project.id}
-                      onSaved={refresh}
-                    />
-                  </>
-                ),
-                proof: <ProofTab projectId={project.id} name={app.name} events={live.events} />,
-                exorcism: <ExorcismTab projectId={project.id} events={live.events} />,
-                'ghost-twin': <GhostTwinTab projectId={project.id} events={live.events} />,
-                'living-soul': <LivingSoulTab />,
-              }
-            : project.source === 'upload'
-              ? {
-                  soul: <SoulPanel projectId={project.id} events={live.events} />,
-                  // An uploaded app: the virus scan, then possession, live, and the owner's
-                  // séances on the same bundle, from the API once it is scanned clean (Prompt 82).
-                  possession: (
-                    <>
-                      <LivePanel events={live.events} status={live.status} name={project.name} />
-                      {API ? (
+      {/* On a phone the tabs come first and the steps after them (Prompt 93). */}
+      <div className="flex flex-col">
+        <div className="order-2 md:order-1">
+          <StepsList
+            projectId={project.id}
+            events={live.events}
+            {...(app ? { app: { name: app.name, born: app.born, died: app.died } } : {})}
+          />
+          <section aria-labelledby="timeline-heading" className="mt-4">
+            <h2 id="timeline-heading" className="text-sm font-semibold">
+              {t('project.timeline')}
+            </h2>
+            <ol data-testid="timeline" className="mt-1 space-y-1 text-sm">
+              {events.map((e) => (
+                <li key={`${e.kind}-${e.id}`} data-kind={e.kind}>
+                  <time dateTime={e.at} lang="en" dir="ltr" className="font-mono text-candle">
+                    {e.at.slice(0, 19).replace('T', ' ')}
+                  </time>{' '}
+                  {t.has(`project.events.${e.kind}`) ? t(`project.events.${e.kind}`) : e.kind}
+                  <span lang="en" dir="ltr" className="text-bone/70">
+                    {' '}
+                    · {e.summary}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+        <div className="order-1 md:order-2">
+          <RaiseTabs
+            initial={initial}
+            ownEmpty={
+              possessing
+                ? ['soul', 'possession', 'proof', 'exorcism', 'ghost-twin', 'living-soul']
+                : ['soul', 'proof', 'exorcism', 'ghost-twin', 'living-soul']
+            }
+            panels={
+              app
+                ? {
+                    soul: (
+                      <SoulPanel
+                        projectId={project.id}
+                        events={live.events}
+                        app={{ bundle: app.bundle, dosTime: app.dosTime }}
+                      />
+                    ),
+                    possession: (
+                      <>
+                        <LivePanel events={live.events} status={live.status} name={app.name} />
                         <SeanceRecorder
-                          projectId={uploadSeance(API, project).seanceId}
-                          bundle={uploadSeance(API, project).bundle}
-                          name={project.name}
-                          {...(project.dosTime ? { dosTime: project.dosTime } : {})}
+                          projectId={app.id}
+                          bundle={app.bundle}
+                          name={app.name}
+                          dosTime={app.dosTime}
                           raisedProjectId={project.id}
                           onSaved={refresh}
                         />
-                      ) : null}
-                    </>
-                  ),
-                  proof: (
-                    <ProofTab projectId={project.id} name={project.name} events={live.events} />
-                  ),
-                  exorcism: <ExorcismTab projectId={project.id} events={live.events} />,
-                  'ghost-twin': <GhostTwinTab projectId={project.id} events={live.events} />,
-                  'living-soul': <LivingSoulTab />,
-                }
-              : {}
-        }
-      />
+                      </>
+                    ),
+                    proof: <ProofTab projectId={project.id} name={app.name} events={live.events} />,
+                    exorcism: <ExorcismTab projectId={project.id} events={live.events} />,
+                    'ghost-twin': <GhostTwinTab projectId={project.id} events={live.events} />,
+                    'living-soul': <LivingSoulTab />,
+                  }
+                : project.source === 'upload'
+                  ? {
+                      soul: <SoulPanel projectId={project.id} events={live.events} />,
+                      // An uploaded app: the virus scan, then possession, live, and the owner's
+                      // séances on the same bundle, from the API once it is scanned clean (Prompt 82).
+                      possession: (
+                        <>
+                          <LivePanel
+                            events={live.events}
+                            status={live.status}
+                            name={project.name}
+                          />
+                          {API ? (
+                            <SeanceRecorder
+                              projectId={uploadSeance(API, project).seanceId}
+                              bundle={uploadSeance(API, project).bundle}
+                              name={project.name}
+                              {...(project.dosTime ? { dosTime: project.dosTime } : {})}
+                              raisedProjectId={project.id}
+                              onSaved={refresh}
+                            />
+                          ) : null}
+                        </>
+                      ),
+                      proof: (
+                        <ProofTab projectId={project.id} name={project.name} events={live.events} />
+                      ),
+                      exorcism: <ExorcismTab projectId={project.id} events={live.events} />,
+                      'ghost-twin': <GhostTwinTab projectId={project.id} events={live.events} />,
+                      'living-soul': <LivingSoulTab />,
+                    }
+                  : {}
+            }
+          />
+        </div>
+      </div>
       <ShowYourWork projectId={project.id} events={live.events} />
     </PageShell>
   );
