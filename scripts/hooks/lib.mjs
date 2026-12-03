@@ -119,6 +119,7 @@ export function untestedTasks(spec, tasks, testFiles) {
 }
 
 const ALL_PACKAGES = 'pnpm exec vitest run --project "@afterlife/*"';
+const SOUL = 'pnpm exec vitest run --project @afterlife/soul';
 const A11Y = 'pnpm --filter @afterlife/e2e exec playwright test a11y.spec.ts';
 
 /**
@@ -158,6 +159,14 @@ export function planHook(hook, event, root) {
         env: {},
         note,
       };
+    }
+    case 'soul-check': {
+      const soul = { kind: 'run', cmd: SOUL, label: '@afterlife/soul', env: {} };
+      if (!files.length) return { ...soul, note };
+      // Any file under src: the golden JSON fixtures there change test results too.
+      if (!files.some((f) => /^packages\/soul\/src\//.test(relative(f, root))))
+        return { kind: 'skip', reason: 'Not a packages/soul/src file, skipped.' };
+      return soul;
     }
     case 'a11y-check': {
       if (!files.length) return { kind: 'run', cmd: A11Y, label: 'all routes', env: {}, note };
