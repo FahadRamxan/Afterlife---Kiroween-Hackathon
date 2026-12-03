@@ -14,6 +14,34 @@ Built for Kiroween 2026 (category: Resurrection) by Matrix AE.
 
 **Try it live: [afterlife-kiroween.vercel.app](https://afterlife-kiroween.vercel.app).** Open the Graveyard and watch a recorded run of Shifa Medical Store (a real run, replayed and sped up). On its Exorcism tab, fix the Y2K ghost: the server proves the fixed app against the real 1998 program, case by case, and issues a signed Rebirth Certificate you can verify in your browser. The website is on Vercel; the API, the worker and Postgres run on one AWS Lightsail server ([docs/deploy.md](docs/deploy.md)).
 
+## Try it in 5 minutes (for judges)
+
+No login, no API key and no language model are needed: the live demo runs without one.
+
+1. Open **https://afterlife-kiroween.vercel.app** and press **Raise a dead app**, or open the **[Judge Playground](https://afterlife-kiroween.vercel.app/playground)**, a guided path through the whole product.
+2. On **Shifa Medical Store**, press **Watch a recorded run**: a real run on the 1998 program, replayed fast (about 2 minutes). **Raise** runs it live on our server instead (about 12 minutes).
+3. Open the tabs in order: **Possession** (the agent driving the old program), **Soul** (the rules it found, in plain English and Urdu, and the Kiro spec), **Proof** (the old program and the reborn app side by side), **Exorcism**.
+4. On **Exorcism**, press **Fix** on "Medicine expiry is compared with two-digit years". The fixed app is proved again on the real 1998 program (about 6 minutes on the server), and a **Rebirth Certificate** is issued. Open it: the signature is checked in your browser; scan its QR code with a phone.
+5. Open the **reborn app** (Soul tab, "Open the reborn app"), on a phone if you can: make a bill, and its receipt gets an FBR invoice number from a simulated FBR sandbox, with a QR code. Turn the network off and make another: it waits, and gets its number when the network is back.
+
+The three Graveyard apps were written by our team in 2026 to simulate 1990s DOS business software, with hidden rules and planted bugs. Afterlife never reads their source; that is how we can score what it finds.
+
+## Who it is for
+
+Registered businesses in Pakistan whose billing program was written long ago by a software house that has since closed: distributors, wholesalers, pharmacies, retail chains. The program still runs every day, and nobody has its source code. Since 2025 FBR's digital invoicing (S.R.O. 709 and S.R.O. 1413) requires every sales-tax-registered business to send each invoice to FBR and print the FBR number it gets back; a program with no source code cannot be changed to do that. Nobody runs DOS at a shop counter now: DOS is our hardest demo, and the market is the old Windows billing programs (FoxPro, Visual Basic 6, Access) whose maker is gone. Every claim, with its source: [docs/who-it-is-for.md](docs/who-it-is-for.md).
+
+## How we used Kiro
+
+The full write-up, with the evidence for each part, is [docs/kiro-usage.md](docs/kiro-usage.md). In short:
+
+- **Specs:** every feature from the Soul onward started as a Kiro spec in `.kiro/specs/` (requirements in EARS, a design, tasks), and each task names the test that proves it (`@spec <spec>#<task>`, checked by a hook). Our own app writes Kiro specs too, in the format Kiro's spec checker accepts.
+- **Steering:** seven docs in `.kiro/steering/` kept Kiro on our rules: test first, no `eval`, the model proposes and code decides.
+- **Hooks:** five, and 559 real firings logged while Kiro built Prompts 15 to 82: `test-on-save`, property tests when the Oracle changes, `spec-sync`, an accessibility check, and `soul-check`.
+- **MCP:** our own MCP server lets Kiro boot and drive the 1998 apps: Kiro saved a bill in the pharmacy app by itself, in a chat.
+- **A power and a custom agent:** `powers/afterlife` packages the emulator MCP server and a skill for raising a legacy app; `.kiro/agents/proof-reviewer.md` explains a proof's differences.
+- **Property-based testing** everywhere (fast-check), the proof itself included.
+- **Other tools:** Claude Code reviewed Kiro's work and built some prompts at the end; the write-up says which.
+
 ## Layout
 
 - `apps/web`, `apps/api`, `apps/worker`: the Studio, the API and the job worker
@@ -40,6 +68,7 @@ See [plan.md](plan.md) for the plan and [prompt.md](prompt.md) for the build pro
 | `pnpm db:migrate`        | Apply the database migrations to `DATABASE_URL` (the API also does it when it starts)          |
 | `pnpm db:migrate:down`   | Undo the newest migration                                                                      |
 | `pnpm db:seed`           | Add the three Graveyard projects (safe to run again)                                           |
+| `pnpm seed:demo`         | The demo database: the Graveyard projects (the Judge Playground starts its own recorded run)   |
 | `pnpm db:generate`       | Write the next migration from `packages/db/src/schema.ts` (then write its `.down.sql`)         |
 | `pnpm screenshots`       | Retake the UI tour in `docs/screenshots`                                                       |
 | `pnpm mcp:gif`           | Record the MCP demo GIF from a real session (`apps/web/public/mcp/afterlife-mcp.gif`)          |
@@ -61,7 +90,7 @@ GitHub Actions is off for this repo, so every check runs locally. The workflow f
 2. **commit-msg**: commitlint, Conventional Commits.
 3. **pre-push**: `pnpm verify` (lint, typecheck, unit and property tests, Playwright e2e). A red test means nothing is pushed.
 4. **Before merging a PR**: `pnpm ci:local`. It also runs every property test with `FC_NUM_RUNS=2000`, Playwright against the production build, and the API and worker Docker builds with a smoke test.
-5. **Nightly** (planned, not set up yet): a Kiro Crew scheduled job will run `pnpm ci:local` on its own clone of `main` and send the result.
+5. **Nightly** (written, not scheduled before the deadline): a Kiro Crew job that runs `pnpm ci:local` on its own clone of `main` and sends the result.
 6. **After a deploy**: `pnpm smoke:prod <url>`.
 
 Current counts: 2119 unit and property tests in 238 files (integration and Postgres tests included), and 154 Playwright tests (as of Prompt 80). The worker integration tests and several e2e tests run the real sample apps in js-dos (headless Chromium), so a test run boots DOS dozens of times.
@@ -81,49 +110,31 @@ As of Prompt 80. The code covered grew by half since Prompt 60 (receipts and exp
 
 ## Status
 
-Prompts 1 to 81 are merged, with 80a before 81. Review rounds ran after every ten prompts up to 60, then one for 61 to 80. Its 11 fixes are merged: the switch-over after a bill made on a phone, `afterlife-twin` after a restart or a switch-over, the twin feed past 500 changes, no certificate when most proof cases were skipped, why a case failed on the Proof tab, the certificate on phones, Roman Urdu number words, the certificate keys on Render, menus written "1. Item", and two Possessor fixes from a blind test. The review of 80a and 81 gave Claude room to think: Sonnet 5.5 thinks before it answers, and the thinking counts toward each call's token limit, so every call now asks for low effort and gets an allowance for it. For Prompt 33, Kiro drove Shifa through MCP in a real chat; the transcript is in `docs/kiro-usage.md`.
+As of 4 December 2026 (Kiroween's deadline). The full prompts are in [prompt.md](prompt.md); each one's row in [docs/progress.md](docs/progress.md) says what was built, how it was tested, and what is still open.
 
-- **1 to 10, foundation:** the monorepo, steering and hooks, the Haunted Ledger design system, the app shell (English and Urdu), the deploy skeleton.
-- **11 to 21, the Graveyard and data:** the DOS toolchain, three sample dead apps (Shifa Medical Store, Iqra School Fees, Barkat Kiryana Ledger) with their legacy bugs, the Graveyard page, the `.DBF` reader, writer, snapshot, diff and viewer, and the DBF inspector API behind the upload card.
-- **22 to 25, reading the screen:** a text-mode decoder that reads DOS screens back from emulator pixels by VGA glyph matching (no OCR), screen semantics (menus, fields, tables, messages), a layout fingerprint, and the live `CrtScreen` component.
-- **26 to 30, driving the old app:** the `EmulatorController` interface and key language, js-dos v8 in the browser and in a headless worker pool, the action recorder that turns a key press into an observation (screens before and after, and the data diff), and repeatable runs from a fresh state.
-- **31 to 34, the séance and MCP:** the owner records a séance on the live old app (keys, screens, data changes, an optional voice note); an MCP server that lets Kiro boot and drive the sample apps, with its guide at `/docs/mcp`.
-- **35 to 40, API, worker and data:** Postgres with Drizzle (migrations up and down), the projects API with OpenAPI docs and per-visitor rate limits, a pg-boss job loop in the worker, live progress over WebSocket (Postgres `LISTEN/NOTIFY`), the pipeline that runs the six Crew steps in order with resume and "Run again", a labelled "Recorded run" demo mode, and uploading your own dead app (zip checks, a ClamAV virus scan, a server-built js-dos bundle, its own DOS clock).
-- **41 to 46, the Soul:** the Soul IR in zod with a reference Soul of Shifa written by our team as the answer key, a rule expression language (our own parser and decimal evaluator, no `eval`) with a "Try a rule" playground, a Kiro spec writer (requirements in EARS, design, tasks and a steering file, checked by Kiro's own spec checker), the Soul tab with evidence and a spec download, immutable Soul versions with a diff view, and rules in Urdu (a shop-word glossary, cached per rule).
-- **47 to 50, the Possessor:** an LLM runtime behind `LlmClient` (Amazon Bedrock Converse and a fake for tests, retries, a token budget per project, zod-checked answers, every call on the "Show your work" panel); the Possessor, which explores the old app by itself; an input strategy that types boundary values and records what the app refuses; and guided possession, which walks the owner's séance first.
-- **51 to 57, watching it work, and the Archaeologist:** the Possession Theater (the screen graph growing live in React Flow) and `replayPath`; entities, keys and counters from the data files; candidate rules checked against every observation, the simplest that explains all of them kept, with probes typed into the old app when a threshold was never tried; a score against each sample's hidden rules.
-- **58 to 60, the Vessel:** the runtime that runs a Soul, its stores (memory, IndexedDB, Postgres), the reborn app at `/vessel/<id>` in English and Urdu, and offline-first sync with stock conflicts listed for the owner.
-- **61 to 62, receipts and export:** the old app's bill screen as an 80 mm receipt, WhatsApp text and a PDF; "Export the reborn app" downloads a standalone Next.js app running the Soul, with its Kiro spec and tests.
-- **63 to 66, the Surgeon and the Undertaker:** the rebirth step compiles and smoke-tests every action and publishes the reborn app; the undertake step migrates the old records field by field, rejects what cannot be converted with a reason, and reconciles counts, sums, stock value and balances to the paisa, shown as the "Data crossing" panel.
-- **67 to 70, the Oracle:** cases made up from the Soul with fast-check and aimed at the rules' thresholds; the differential runner drives the real old app in headless js-dos and the Vessel in lockstep on parallel lanes; the first difference is shrunk to a minimal case and explained in one sentence; the Proof tab shows it live. On Shifa it found the app's Y2K expiry bug by itself.
-- **71 to 72, the Rebirth Certificate:** RFC 8785 canonical JSON signed with Ed25519, issued only for 0 failed cases and reconciled data; `/verify/<id>` checks the signature in the browser, with a QR code and a PDF, and shows a tampered file as invalid.
-- **73 to 75, the Exorcist:** deterministic detectors for two-digit years, overflow, negative stock, date arithmetic and more, with evidence from the old app's own screens; Keep or Fix for each; a fix becomes a new Soul version, proved again, with the fix listed on the certificate as an accepted divergence. The Exorcism tab shows each bug as a ghost card.
-- **76 to 79, Ghost Twin:** `afterlife-twin` watches a real shop's data folder and sends each change; the worker replays it in the reborn app and compares; readiness (7 days, 200 matched, 0 open mismatches, configurable); switch-over migrates one last time and freezes the old data. The Ghost Twin tab has a candle per shop day, the twin pairs, the readiness meter and "Simulate a day in the shop", from a week recorded in the real 1998 app (216 transactions).
-- **80, the speech client:** Amazon Transcribe behind `SpeechClient` with a fallback provider, and a normaliser that reads numbers as they are said ("paanch feesad" is 5%, in Roman Urdu, Urdu script, English and Devanagari). The Living Soul tab records with MediaRecorder or takes typed text.
-- **80a, settings and the Claude API:** the worker and the API read their `.env` files; the model can be Claude through the Claude API (`LLM_PROVIDER=anthropic`) as well as through Amazon Bedrock; `pnpm llm:smoke` checks the key with one tiny call.
-- **81, certificates from the learned Soul:** refusal rules without a model (Shifa's "more than the stock is refused", from the old app's own refusals and two boundary bills typed into it), rules the reborn app cannot work out left out, actions that are not reborn yet listed with what they miss instead of failing, one proof seed for recorded runs, and proof cases that never repeat.
+- **Built and merged: Prompts 1 to 84, 86, 87 and 91 to 98, with 80a.** Many are `partial`, and their rows say what is open (for 87, the daylight theme; for 97, the reborn app’s first JavaScript is 289 kB, over its 200 kB budget).
+- **Not done: 85** (every DBF dialect: FoxPro, Visual FoxPro, dBASE IV), **88** (raising an app from its data folder alone), **89 and 90** (a spoken request turned into a verified rule change: they need a model), and the motion and sound of 93.
+- **Built by whom.** Kiro built Afterlife, prompt by prompt, from specs. Claude Code reviewed Kiro's work after each batch of ten prompts, and built some prompts itself at the end, when Kiro's credits and a teammate's PC ran short; each of its commits says so. The full account is in [docs/kiro-usage.md](docs/kiro-usage.md), "Other tools".
 
-### What works today, and what does not yet
+### What works today
 
-- **Works:** the whole flow on Shifa, from the Graveyard to a signed certificate. Possession explores the real app; with no language model the Archaeologist finds all 8 computed rules of the reference Soul (it types 7 probe bills into the old app); the reborn app matches the 1998 app to the paisa, in English and Urdu, and offline; the Undertaker migrates and reconciles; the Oracle's strict proof of Shifa as it really runs gives 188 cases the same and 0 different on 4 emulators; the Exorcist finds the Y2K expiry bug and the negative stock; Fix proves the fixed Soul and issues a certificate listing the divergence. Without a model, that certificate now comes from the Soul the pipeline learns itself (Prompt 81): the Archaeologist finds the stock rule from the old app's own refusals, and after the owner fixes the Y2K ghost the proof passes (the exorcism e2e checks it). The Ghost Twin week matches every transaction and the shop can switch over.
-- **Not yet:** without a model, Iqra and Barkat do not reach a certificate: the Archaeologist does not find Iqra's fees by class and late fee, nor Barkat's KIND, BALANCE and credit limit (scores below), so the Proof tab lists their actions as "not reborn yet", each with what it misses. Barkat is Prompt 82; Iqra needs the model. With the model all three should reach one, and that check waits for the team's Claude API key. On an app we never tuned for (a 1999 weighbridge), possession stopped at the main menu; two fixes came from it, and the rest is Prompt 82. The Exorcist finds 2 of Shifa's 3 hidden bugs: its discount overflow never shows in anything recorded. Amazon Transcribe has no Urdu, so spoken Urdu goes as Hindi and comes back in Devanagari; the Living Soul tab shows the transcript and its numbers, but turning a request into a rule change is Prompts 89 and 90. `afterlife-twin` is tested on temp folders and the recorded week, not yet on a real shop PC.
-- **Next:** Prompt 82, then the rest below.
+- **The whole flow on Shifa, live, with no model:** possession of the real 1998 program in an emulator, its rules found from its own data files (and typed probe bills), the reborn app, the data migrated and reconciled to the paisa, the proof on the real program, its Y2K ghost found and fixed, and a signed Rebirth Certificate that says what it covers and is checked in the browser.
+- **The reborn app** on a phone, offline first, in Urdu and English, with receipts (80 mm print, WhatsApp, PDF) and an FBR invoice number for each bill from a simulated FBR sandbox (DI API v1.12 field names; the live demo has no FBR token).
+- **The Judge Playground,** a guided path through all of it, and Ghost Twin, which replays a recorded week of real transactions in the reborn app before the switch-over.
+- **Rules in the owner's words,** made from the rule's own expression with no model, in English and Urdu.
 
-### What is left: Prompts 82 to 104
+### What does not work yet
 
-Revised after the review of 61 to 80 and our market research ([docs/who-it-is-for.md](docs/who-it-is-for.md)): the people who need Afterlife are registered Pakistani businesses whose old billing program has lost its maker, and FBR's digital invoicing makes them change now. The full prompts are in [prompt.md](prompt.md), each with its "Done when".
+- **Without a model, Iqra and Barkat do not reach a certificate.** The Archaeologist does not find Iqra's fees by class and late fee, or all of Barkat's credit rules, so those actions show as "not reborn yet", each with what it misses; Barkat's proof still differs on 18 of 50 cases. With a model they should get further, and that check has not been run (we had no model budget).
+- **On an app we never tuned for** (the holdout, a 1999 weighbridge, Prompt 82), possession saved one slip and then stopped on its item-rates screen, so without a model it learned NET, RATE, BARDANA and the date, but not FEE or AMOUNT.
+- **The 200-case proof** ("200 cases, 0 differences" in `pnpm proof:shifa`) proves the reference Soul our team wrote (`SHIFA_AS_IT_RUNS_SOUL`), not the one the Archaeologist learns. The live demo's certificate proves the learned one, on 50 cases.
+- **FBR:** the integration is a simulated sandbox. Going live needs a licensed integrator and the business's own FBR token (Prompt 102).
+- **Spoken Urdu** goes to Amazon Transcribe as Hindi and comes back in Devanagari; turning a spoken request into a rule change is not built.
+- **`afterlife-twin`** is tested on temporary folders and the recorded week, not yet on a real shop's PC.
 
-- **Done on 25 November:** 80a (the `.env` files, and the Claude API) and 81 (certificates from the learned Soul). Their checks with the model wait for the team's key.
-- **82 to 84, true for every app:** what the blind test found, and Barkat without a model; certificate honesty, uploads and twin restarts; deploy for the judges.
-- **85 to 88, the apps people really run, and FBR's why-now:** every DBF dialect (FoxPro, Visual FoxPro, dBASE); the FBR digital invoice, then the reborn app in a daylight theme with the old keys and an FBR-ready receipt; raising an app from its data alone.
-- **89 and 90, the Living Soul:** a spoken or typed request becomes a verified rule change, and its tab.
-- **91 to 93, the Studio:** the landing page with the real pitch; the judge playground; the raise page as one story, with motion and sound.
-- **94, Kiro breadth:** the Afterlife power, custom agents and the evidence.
-- **95 to 97, hardening:** the golden e2e and the demo cache; security and observability; accessibility, Urdu right to left and phones.
-- **98 to 100, submission:** the Kiro write-up and this README; the demo video; the final checklist, with this README refreshed as of Prompt 100 and the submitted commit tagged.
-- **101 to 104, after judging ends on 29 January 2027:** owner accounts; FBR live through a licensed integrator; Visual Basic 6, Access and SQL Server apps; ready for a pilot in a real shop.
+### What is next
 
-`/design` boots the real Shifa EXE in js-dos: you can press keys, record what an action changed in the data files, and replay it from a fresh state. Details are in [docs/progress.md](docs/progress.md).
+After judging (29 January 2027): owner accounts (101), FBR live through a licensed integrator (102), Visual Basic 6, Access and SQL Server apps (103), and a pilot in a real shop (104).
 
 ## Archaeology score
 

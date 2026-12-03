@@ -1,8 +1,15 @@
 // A certificate payload for tests (Prompt 71).
 import { SHIFA_REFERENCE_SOUL } from '@afterlife/soul/examples/shifa';
-import { ISSUER, soulSha256, type CertificatePayload } from './certificate';
+import {
+  ISSUER,
+  soulSha256,
+  type CertificatePayload,
+  type CertificatePayloadV2,
+} from './certificate';
 
-export async function samplePayload(keyId: string): Promise<CertificatePayload> {
+type CertificatePayloadV1 = Extract<CertificatePayload, { version: 1 }>;
+
+export async function samplePayload(keyId: string): Promise<CertificatePayloadV1> {
   return {
     kind: 'afterlife.rebirth-certificate',
     version: 1,
@@ -43,5 +50,27 @@ export async function samplePayload(keyId: string): Promise<CertificatePayload> 
     },
     acceptedDivergences: [],
     issuer: { name: ISSUER, keyId },
+  };
+}
+
+/** A version 2 payload (Prompt 83): an opaque reference, reused cases, coverage, data checked. */
+export async function sampleV2Payload(keyId: string): Promise<CertificatePayloadV2> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { project, ...v1 } = await samplePayload(keyId);
+  return {
+    ...v1,
+    version: 2,
+    ref: '3f2a9c1d7e5b8a46',
+    proof: { ...v1.proof, reused: 15 },
+    coverage: {
+      proved: [
+        { id: 'save-bill', name: 'Save bill' },
+        { id: 'add-customer', name: 'Add customer' },
+      ],
+      notReborn: [
+        { id: 'add-payment', name: 'Add a payment', missing: 'FEE: no rule gives it a value' },
+      ],
+    },
+    data: { written: true },
   };
 }

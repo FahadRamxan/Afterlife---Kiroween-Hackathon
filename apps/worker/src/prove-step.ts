@@ -307,6 +307,10 @@ export function proveStep(deps: ProveDeps): StepHandler {
       soul: { id: row.id, version: row.version, ir: row.ir },
       run: { id: run!.id, seed },
       proof: r,
+      coverage: {
+        proved: provable.actions.map((x) => ({ id: x.id, name: x.name })),
+        notReborn,
+      },
       key: deps.key ?? null,
     });
     await ctx.log(

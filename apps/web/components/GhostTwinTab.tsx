@@ -118,7 +118,7 @@ export function GhostTwinTab({ projectId, events }: { projectId: string; events:
           {switched ? t('primaryVessel', { at: twin.switchedAt!.slice(0, 10) }) : t('primaryOld')}
         </p>
       </div>
-      <p className="text-sm text-bone/80">{t('intro')}</p>
+      <p className="text-sm text-bone/80">{switched ? t('introSwitched') : t('intro')}</p>
       {notice ? (
         <p role="status" data-testid="twin-notice" className="text-sm text-ectoplasm">
           {notice}
@@ -289,6 +289,8 @@ export function GhostTwinTab({ projectId, events }: { projectId: string; events:
               lang="en"
               dir="ltr"
               data-testid="twin-token"
+              // It can scroll sideways, so the keyboard must reach it too (axe).
+              tabIndex={0}
               className="mt-2 overflow-x-auto rounded bg-black p-2 font-mono text-xs text-bone"
             >
               {`set AFTERLIFE_TWIN_TOKEN=${token}\npnpm twin --api ${API ?? '<api>'} --project ${projectId} --dir "C:\\DOSAPPS\\SHIFA"`}

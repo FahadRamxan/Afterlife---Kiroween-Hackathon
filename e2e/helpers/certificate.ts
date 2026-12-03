@@ -8,7 +8,7 @@ import { raiseShifaWithSoul } from './raise';
 
 async function runAgain(page: Page, step: string, attempt: number) {
   const row = page.getByTestId(`step-${step}`);
-  await page.getByRole('button', { name: `Run ${step} again, alone` }).click();
+  await page.getByRole('button', { name: `Run again: ${step}, alone` }).click();
   await expect(row).toContainText(`attempt ${attempt}`, { timeout: 30_000 });
   await expect(row).toHaveAttribute('data-status', 'done', { timeout: 240_000 });
 }

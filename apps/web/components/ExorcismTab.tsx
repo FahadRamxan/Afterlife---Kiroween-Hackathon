@@ -228,6 +228,8 @@ function Card({ f }: { f: ExorcismFinding }) {
                   dir="ltr"
                   data-testid="evidence-screen"
                   aria-label={t('screen')}
+                  // It can scroll sideways, so the keyboard must reach it too (axe).
+                  tabIndex={0}
                   className="mt-1 overflow-x-auto rounded bg-black p-2 font-mono text-xs leading-tight text-phosphor"
                 >
                   {e.screen.join('\n')}

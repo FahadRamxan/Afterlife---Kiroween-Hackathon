@@ -1,12 +1,13 @@
 'use client';
 import { Button, Card, CrtScreen, DiffBadge, cn } from '@afterlife/ui';
-import type { Rule, Soul } from '@afterlife/soul';
+import { ownerWords, type Rule, type Soul } from '@afterlife/soul';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from './EmptyState';
 import { RuleCheck } from './RuleCheck';
 import { VesselTryout } from './VesselTryout';
+import { fbrCapable } from '@afterlife/vessel';
 import { SoulVersions } from './SoulVersions';
 import type { LiveEvent } from '../lib/live';
 import { foundRuleIds, freshRules, typed, typingMs } from '../lib/rule-discovery';
@@ -86,6 +87,7 @@ export function SoulPanel({
     .filter((r): r is Rule => r !== null);
   return (
     <div data-testid="soul" className="mt-6 space-y-6">
+      {fbrCapable(soul) ? <WhyNow /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-bone/75">
           {t('version', {
@@ -244,10 +246,12 @@ function RuleCard({
   const t = useTranslations('raise.soul');
   const urdu = useLocale() === 'ur';
   const [open, setOpen] = useState<string | null>(null);
-  const en = useTypewriter(rule.en, fresh);
-  const ur = rule.ur.trim() ? (
+  // A rule learned with no model is named after its code; the owner reads it in plain words.
+  const words = ownerWords(rule);
+  const en = useTypewriter(words.en, fresh);
+  const ur = words.ur.trim() ? (
     <p data-testid="rule-ur" lang="ur" dir="rtl" className="font-urdu text-lg leading-[2]">
-      {rule.ur}
+      {words.ur}
     </p>
   ) : urdu ? (
     <p data-testid="rule-ur-missing" className="text-sm text-bone/70">
@@ -279,16 +283,22 @@ function RuleCard({
           className={urdu ? 'text-sm text-bone/75' : undefined}
         >
           {en.done ? (
-            rule.en
+            words.en
           ) : (
             <>
               <span aria-hidden="true">{en.text}</span>
-              <span className="sr-only">{rule.en}</span>
+              <span className="sr-only">{words.en}</span>
             </>
           )}
         </p>
         {urdu ? null : ur}
-        <pre className="overflow-x-auto rounded-md bg-graveyard p-2 text-xs" lang="en" dir="ltr">
+        <pre
+          // It can scroll sideways, so the keyboard must reach it too (axe).
+          tabIndex={0}
+          className="overflow-x-auto rounded-md bg-graveyard p-2 text-xs"
+          lang="en"
+          dir="ltr"
+        >
           <code>{rule.expression}</code>
         </pre>
         {scope ? (
@@ -467,5 +477,21 @@ function DownloadSpec({ soul }: { soul: Soul }) {
     <Button type="button" size="sm" onClick={download}>
       {t('download')}
     </Button>
+  );
+}
+
+/**
+ * Why now (Prompt 87): FBR's digital invoicing is the reason a shop must change, and the reason
+ * its old program cannot keep up. Shown for an app that makes sales tax bills.
+ */
+function WhyNow() {
+  const t = useTranslations('vessel.fbr');
+  return (
+    <p
+      data-testid="why-now"
+      className="rounded-lg border border-candle/50 bg-candle/5 p-3 text-sm text-bone"
+    >
+      {t('whyNow')}
+    </p>
   );
 }

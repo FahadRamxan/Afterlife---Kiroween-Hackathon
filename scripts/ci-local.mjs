@@ -16,6 +16,8 @@ export function planSteps({ docker }) {
   const steps = [
     { name: 'lint', cmd: 'pnpm lint', env: {} },
     { name: 'typecheck', cmd: 'pnpm typecheck', env: {} },
+    // Prompt 96: a high or critical advisory in a production dependency fails the run.
+    { name: 'audit', cmd: 'pnpm audit --prod --audit-level high', env: {} },
     // Whole suite, so property tests in normal *.test.ts files also get 2000 runs.
     { name: 'test (FC_NUM_RUNS=2000)', cmd: 'pnpm exec vitest run', env: { FC_NUM_RUNS: '2000' } },
     // CI=1 makes Playwright test the production build (next build && next start).

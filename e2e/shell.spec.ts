@@ -20,8 +20,9 @@ test.describe('app shell', () => {
     });
   }
 
-  // /graveyard has real content since Prompt 16 (e2e/graveyard.spec.ts).
-  for (const route of ['/vessel/demo-project', '/verify/cert-123', '/playground']) {
+  // /graveyard has real content since Prompt 16 (e2e/graveyard.spec.ts), and /playground its
+  // guided path since Prompt 92 (e2e/playground.spec.ts).
+  for (const route of ['/vessel/demo-project', '/verify/cert-123']) {
     test(`${route} shows an empty state`, async ({ page }) => {
       await page.goto(route);
       await expect(page.getByTestId('empty-state')).toBeVisible();

@@ -1,0 +1,7 @@
+{
+  "algorithm": "Ed25519",
+  "canonicalization": "RFC8785",
+  "publicKey": "7a0e4a5f34667d4da966f9f57077deac84f4db2ce2e38808abb0b70fd91c43a6",
+  "keyId": "7333fe67b5b0f24b",
+  "issuer": "Afterlife (Matrix AE)"
+}

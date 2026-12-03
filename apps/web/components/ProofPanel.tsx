@@ -40,10 +40,16 @@ export function ProofPanel({
   name,
   progress,
   proof,
+  ghosts = 0,
+  exorcismHref,
 }: {
   name: string;
   progress: ProofProgress | null;
   proof: Proof | null;
+  /** Ghosts the Exorcist found that the owner has not decided yet (Prompt 93). */
+  ghosts?: number;
+  /** Where the Exorcism tab is, to send the owner there when the differences may be a ghost. */
+  exorcismHref?: string;
 }) {
   const t = useTranslations('raise.proof');
   const [open, setOpen] = useState(false);
@@ -148,6 +154,17 @@ export function ProofPanel({
           </span>
         </p>
       ) : null}
+      {proof && !proof.certificate.id && proof.failed > 0 && ghosts > 0 && exorcismHref ? (
+        <p
+          data-testid="proof-ghosts"
+          className="rounded-lg border border-candle/50 p-3 text-sm text-bone"
+        >
+          {t('ghosts', { n: ghosts })}{' '}
+          <a href={exorcismHref} className="text-ectoplasm underline">
+            {t('ghostsLink')}
+          </a>
+        </p>
+      ) : null}
       {cx ? (
         <div className="space-y-3">
           <button
@@ -214,7 +231,12 @@ export function ProofPanel({
           <div>
             <h4 className="mb-2 text-sm font-semibold">{t('oldSide')}</h4>
             <CRTFrame label={t('oldScreen', { name, index: latest.index })}>
-              <pre data-testid="proof-old-screen" className="overflow-x-auto text-xs leading-tight">
+              <pre
+                data-testid="proof-old-screen"
+                // It can scroll sideways, so the keyboard must reach it too (axe).
+                tabIndex={0}
+                className="overflow-x-auto text-xs leading-tight"
+              >
                 {(latest.screen ?? []).join('\n')}
               </pre>
             </CRTFrame>
