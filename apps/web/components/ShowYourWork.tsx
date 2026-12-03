@@ -34,6 +34,8 @@ function CallBody({ projectId, callId }: { projectId: string; callId: string }) 
         <h4 className="text-xs font-semibold">{t('request')}</h4>
         <pre
           data-testid="llm-call-request"
+          // It can scroll sideways, so the keyboard must reach it too (axe).
+          tabIndex={0}
           className="mt-1 max-h-72 overflow-auto rounded-md border border-bone/15 p-2 font-mono text-xs"
         >
           {JSON.stringify(detail.request, null, 2)}
@@ -46,6 +48,8 @@ function CallBody({ projectId, callId }: { projectId: string; callId: string }) 
         ) : (
           <pre
             data-testid="llm-call-response"
+            // It can scroll sideways, so the keyboard must reach it too (axe).
+            tabIndex={0}
             className="mt-1 max-h-72 overflow-auto rounded-md border border-bone/15 p-2 font-mono text-xs"
           >
             {JSON.stringify(detail.response, null, 2)}

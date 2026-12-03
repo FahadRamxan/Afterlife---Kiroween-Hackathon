@@ -47,6 +47,19 @@ Real firings are logged to `.kiro/.hook-runs.jsonl` with `"source": "kiro"`. Tes
 | `spec-sync`            | a temporary spec with `- [x] 1.` and no test       | exit 1, `tmp-demo#1 Something done without a test`       |
 | `a11y-check`           | save `apps/web/app/page.tsx`                       | `PASS axe on /`                                          |
 
+### Every real firing (17 to 25 November)
+
+`.kiro/.hook-runs.jsonl` is gitignored (it is local to the PC Kiro ran on), so here is its count. All 559 firings came from Kiro (`"source": "kiro"`), between 17 and 25 November, while Kiro built Prompts 15 to 82:
+
+| Hook                   | Firings | Passed | Failed | First and last   |
+| ---------------------- | ------- | ------ | ------ | ---------------- |
+| `test-on-save`         | 477     | 226    | 251    | 17 Nov to 25 Nov |
+| `pbt-on-oracle-change` | 46      | 18     | 28     | 20 Nov to 25 Nov |
+| `spec-sync`            | 31      | 27     | 4      | 21 Nov to 24 Nov |
+| `a11y-check`           | 5       | 5      | 0      | 17 Nov to 19 Nov |
+
+More than half of the `test-on-save` firings failed, and that is the point: Kiro saved a new test before the code that makes it pass, the hook said so, and the next save went green (the red step of test-first work, `.kiro/steering/testing-rule.md`). `soul-check`, the fifth hook (Prompt 94), fired on the teammate's PC.
+
 ## MCP
 
 ### MCP: Kiro driving a 1998 app
@@ -421,10 +434,25 @@ it pass, the hook reported the failure, and the next save went green.
 
 1. **Kiro drove a 1998 DOS pharmacy app by itself over our own MCP server** (Prompt 33). It listed the apps, booted Shifa, paged through Stock, saved a bill and read the changed records. The transcript is in "MCP: Kiro driving a 1998 app" above, and the bill is a test fixture (`packages/soul/src/examples/__fixtures__/mcp-pan500-bill.json`).
 2. **Kiro's own spec checker found 22 problems in the Kiro spec our app writes** (Prompt 43). We changed the generator to Kiro's format, and the Shifa spec now shows none. Evidence: the "fix" row for Prompts 41 to 50 in `docs/progress.md`, and the heading table in `docs/kiro-formats.md`.
-3. **The hooks did nothing at first, because the folder was in Restricted Mode** (Prompt 7). Evidence: "Confirmed in the IDE" above, and the 22 firings in `.kiro/.hook-runs.jsonl`.
+3. **The hooks did nothing at first, because the folder was in Restricted Mode** (Prompt 7). Evidence: "Confirmed in the IDE" above, and the 559 firings counted under "Every real firing".
 4. **A property test found a date field too narrow for any date format** (Prompt 49). Evidence: the Prompt 49 row in `docs/progress.md`, and the property test for `typeField` in `packages/crew`.
 5. **The Possessor found the old app's own bug and a rule nobody wrote down.** A quantity of 0 is taken without the stock check (the Exorcist's detector in `packages/crew/src/exorcist/detectors.ts`, with its test), and a code already on the bill is refused with ALREADY IN BILL (it appears in `apps/worker/recorded/shifa.json` and the Shifa golden spec in `packages/soul/src/__golden__/shifa/`).
 
 ## IDE vs CLI vs Crew
 
-GitHub Actions is off for this repo. The nightly check is a Kiro Crew scheduled job that runs `pnpm ci:local` on `main` (job text in `docs/kiro-formats.md`). Fill in the first nightly result here.
+GitHub Actions is off for this repo, so the git hooks are the gate: the pre-commit runs every unit and property test, and the pre-push runs `pnpm verify` with every e2e test. A nightly Kiro Crew job that runs `pnpm ci:local` on `main` is written (job text in `docs/kiro-formats.md`) but was not scheduled before the deadline, so there is no nightly result to show. The Kiro Crew app, "Afterlife Shopkeeper", is planned for a separate repo and was not finished when this was written (4 December).
+
+## Other tools
+
+Kiro built Afterlife. We also used Claude Code (Anthropic), and say plainly what it did:
+
+- **Reviews.** After each batch of about ten prompts, Claude Code reviewed Kiro's work. Its findings went back to Kiro as prompts, and for some batches Claude Code also wrote the fixes, which Kiro committed in the review pull requests (#22 to #95).
+- **The plan.** Claude Code helped write the prompt plan, `prompt.md`.
+- **Its own commits**, each with a `Co-Authored-By: Claude` line (`git log --grep "Co-Authored-By: Claude"` lists them):
+  - finishing Prompt 82 after Kiro's credits ran out on 26 November (typed date formats in macros, the Iqra re-record);
+  - Prompt 84: the one-server deploy (AWS Lightsail and Vercel), the `LIVE_RAISES` kill switch, and the live checks;
+  - Prompt 91, short version: the landing page;
+  - on 4 December, with the deadline close and Kiro too slow on the teammate's PC: Prompt 92 (the Judge Playground), 93 (rules in plain words, the phone layout), 83 (certificate version 2 and twin restarts), 86 and the receipt part of 87 (the FBR invoice), 96 (the security policy, a logger that redacts secrets, the dependency audit and its two fixes), 95 (the golden e2e, without the model), 97 (accessibility checks in English and Urdu and on phones), and this write-up's update (98).
+- **What Kiro did after 26 November**, with a teammate's Kiro account: Prompt 94 (the power, the proof-reviewer agent, the soul-check hook and their evidence).
+
+We do not claim Claude Code's work as Kiro's, or the other way round.

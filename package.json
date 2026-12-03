@@ -41,6 +41,7 @@
     "db:migrate": "pnpm --filter @afterlife/db migrate",
     "db:migrate:down": "pnpm --filter @afterlife/db migrate:down",
     "db:seed": "pnpm --filter @afterlife/db seed",
+    "seed:demo": "pnpm db:seed",
     "db:generate": "pnpm --filter @afterlife/db generate",
     "pipeline:record": "pnpm --filter @afterlife/worker record",
     "soul:spec": "pnpm --filter @afterlife/soul spec"
@@ -88,5 +89,11 @@
     "*.{json,md,yml,yaml,css}": [
       "prettier --write"
     ]
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0",
+      "postcss@<8.5.23": "^8.5.23"
+    }
   }
 }

@@ -44,7 +44,7 @@ test.describe('pipeline', () => {
     await expect(page.getByTestId('run-mode')).toHaveCount(0);
 
     // Run one step again, alone: it runs a second time, and nothing after it runs again.
-    await page.getByRole('button', { name: 'Run rebirth again, alone' }).click();
+    await page.getByRole('button', { name: 'Run again: rebirth, alone' }).click();
     await expect(page.getByTestId('step-rebirth')).toContainText('attempt 2', { timeout: 30_000 });
     const after = (await (await page.request.get(`${API}/api/projects/${id}/steps`)).json())
       .steps as {

@@ -33,6 +33,7 @@ export {
   type Expr,
 } from './dsl';
 export { tryRule, type TryResult } from './tryout';
+export { ownerWords, plainRule, type PlainRule } from './plain';
 export { describeCondition, earsFor, writeKiroSpec, type SpecFiles } from './spec-writer';
 export {
   applySoulDiff,
