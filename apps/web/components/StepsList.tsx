@@ -11,6 +11,19 @@ import { RebornCard } from './RebornCard';
 const API = process.env.NEXT_PUBLIC_API_URL;
 const SETTLED = new Set(['done', 'skipped', 'failed']);
 
+/** True on a phone-sized screen (under Tailwind's md, 768 px). */
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setPhone(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return phone;
+}
+
 /** The six pipeline steps: where each one is, why it was skipped, and "Run again" (alone). */
 export function StepsList({
   projectId,
@@ -26,6 +39,8 @@ export function StepsList({
   const [base, setBase] = useState<StepState[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const phone = usePhone();
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -87,52 +102,66 @@ export function StepsList({
           label={t('progress', { settled, total: steps.length, skipped })}
           className="mt-2 max-w-sm"
         />
-        <ol className="mt-3 space-y-2">
-          {steps.map((s) => (
-            <li
-              key={s.step}
-              data-testid={`step-${s.step}`}
-              data-status={s.status}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-            >
-              <span className="w-28 font-mono" lang="en" dir="ltr">
-                {s.step}
-              </span>
-              <span data-testid="step-status">{t(`status.${s.status}`)}</span>
-              {s.attempts > 1 ? (
-                <span className="text-bone/70">{t('attempts', { n: s.attempts })}</span>
-              ) : null}
-              {s.reason ? (
-                <span className="text-bone/70" lang="en" dir="ltr">
-                  {s.reason}
+        {/* On a phone, finished steps fold away under the candle (Prompt 93). */}
+        {phone && settled === steps.length && !expanded ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-2"
+            data-testid="steps-show"
+            onClick={() => setExpanded(true)}
+          >
+            {t('show')}
+          </Button>
+        ) : (
+          <ol className="mt-3 space-y-2">
+            {steps.map((s) => (
+              <li
+                key={s.step}
+                data-testid={`step-${s.step}`}
+                data-status={s.status}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+              >
+                <span className="w-28 font-mono" lang="en" dir="ltr">
+                  {s.step}
                 </span>
-              ) : null}
-              {/* A step that did its work in a recorded run says so too (product.md: label it). */}
-              {s.recorded && !s.reason ? (
-                <span data-testid="step-recorded" className="text-bone/70">
-                  {t('recordedDone')}
-                </span>
-              ) : null}
-              {s.error ? (
-                <span className="text-bone" lang="en" dir="ltr">
-                  {s.error}
-                </span>
-              ) : null}
-              {SETTLED.has(s.status) ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy !== null}
-                  onClick={() => again(s.step)}
-                  aria-label={t('again', { step: s.step })}
-                >
-                  {t('againShort')}
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+                <span data-testid="step-status">{t(`status.${s.status}`)}</span>
+                {s.attempts > 1 ? (
+                  <span className="text-bone/70">{t('attempts', { n: s.attempts })}</span>
+                ) : null}
+                {s.reason ? (
+                  <span className="text-bone/70" lang="en" dir="ltr">
+                    {s.reason}
+                  </span>
+                ) : null}
+                {/* A step that did its work in a recorded run says so too (product.md: label it). */}
+                {s.recorded && !s.reason ? (
+                  <span data-testid="step-recorded" className="text-bone/70">
+                    {t('recordedDone')}
+                  </span>
+                ) : null}
+                {s.error ? (
+                  <span className="text-bone" lang="en" dir="ltr">
+                    {s.error}
+                  </span>
+                ) : null}
+                {SETTLED.has(s.status) ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => again(s.step)}
+                    aria-label={t('again', { step: s.step })}
+                  >
+                    {t('againShort')}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        )}
         {error ? (
           <p role="alert" className="mt-2 text-sm">
             {error}

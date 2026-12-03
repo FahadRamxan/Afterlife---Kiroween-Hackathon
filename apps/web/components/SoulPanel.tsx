@@ -1,6 +1,6 @@
 'use client';
 import { Button, Card, CrtScreen, DiffBadge, cn } from '@afterlife/ui';
-import type { Rule, Soul } from '@afterlife/soul';
+import { ownerWords, type Rule, type Soul } from '@afterlife/soul';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -244,10 +244,12 @@ function RuleCard({
   const t = useTranslations('raise.soul');
   const urdu = useLocale() === 'ur';
   const [open, setOpen] = useState<string | null>(null);
-  const en = useTypewriter(rule.en, fresh);
-  const ur = rule.ur.trim() ? (
+  // A rule learned with no model is named after its code; the owner reads it in plain words.
+  const words = ownerWords(rule);
+  const en = useTypewriter(words.en, fresh);
+  const ur = words.ur.trim() ? (
     <p data-testid="rule-ur" lang="ur" dir="rtl" className="font-urdu text-lg leading-[2]">
-      {rule.ur}
+      {words.ur}
     </p>
   ) : urdu ? (
     <p data-testid="rule-ur-missing" className="text-sm text-bone/70">
@@ -279,11 +281,11 @@ function RuleCard({
           className={urdu ? 'text-sm text-bone/75' : undefined}
         >
           {en.done ? (
-            rule.en
+            words.en
           ) : (
             <>
               <span aria-hidden="true">{en.text}</span>
-              <span className="sr-only">{rule.en}</span>
+              <span className="sr-only">{words.en}</span>
             </>
           )}
         </p>

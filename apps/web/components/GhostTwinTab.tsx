@@ -118,7 +118,7 @@ export function GhostTwinTab({ projectId, events }: { projectId: string; events:
           {switched ? t('primaryVessel', { at: twin.switchedAt!.slice(0, 10) }) : t('primaryOld')}
         </p>
       </div>
-      <p className="text-sm text-bone/80">{t('intro')}</p>
+      <p className="text-sm text-bone/80">{switched ? t('introSwitched') : t('intro')}</p>
       {notice ? (
         <p role="status" data-testid="twin-notice" className="text-sm text-ectoplasm">
           {notice}
