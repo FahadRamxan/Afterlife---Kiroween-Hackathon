@@ -53,6 +53,14 @@ const schema = z.object({
   /** Model tokens one project may use; the worker spends them, "Show your work" shows them. */
   LLM_TOKEN_BUDGET: z.coerce.number().int().min(0).default(DEFAULT_LLM_TOKEN_BUDGET),
   /**
+   * FBR's Digital Invoicing security token (Prompt 86), from PRAL for a registered business.
+   * Set: invoices go to FBR's sandbox. Unset (the live demo): to the simulated sandbox.
+   */
+  FBR_DI_TOKEN: z
+    .string()
+    .optional()
+    .transform((s) => s?.trim() || undefined),
+  /**
    * The demo's kill switch (Prompt 84): `off` refuses live raises and uploads, so the site only
    * replays recorded runs, which are quick and cost nothing; the owner's Fix still proves again.
    * Default `on`.

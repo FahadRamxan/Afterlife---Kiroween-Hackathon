@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from './EmptyState';
 import { RuleCheck } from './RuleCheck';
 import { VesselTryout } from './VesselTryout';
+import { fbrCapable } from '@afterlife/vessel';
 import { SoulVersions } from './SoulVersions';
 import type { LiveEvent } from '../lib/live';
 import { foundRuleIds, freshRules, typed, typingMs } from '../lib/rule-discovery';
@@ -86,6 +87,7 @@ export function SoulPanel({
     .filter((r): r is Rule => r !== null);
   return (
     <div data-testid="soul" className="mt-6 space-y-6">
+      {fbrCapable(soul) ? <WhyNow /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-bone/75">
           {t('version', {
@@ -467,5 +469,21 @@ function DownloadSpec({ soul }: { soul: Soul }) {
     <Button type="button" size="sm" onClick={download}>
       {t('download')}
     </Button>
+  );
+}
+
+/**
+ * Why now (Prompt 87): FBR's digital invoicing is the reason a shop must change, and the reason
+ * its old program cannot keep up. Shown for an app that makes sales tax bills.
+ */
+function WhyNow() {
+  const t = useTranslations('vessel.fbr');
+  return (
+    <p
+      data-testid="why-now"
+      className="rounded-lg border border-candle/50 bg-candle/5 p-3 text-sm text-bone"
+    >
+      {t('whyNow')}
+    </p>
   );
 }

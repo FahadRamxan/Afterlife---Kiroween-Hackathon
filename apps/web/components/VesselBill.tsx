@@ -3,6 +3,9 @@ import type { DbfField, DbfRecord, DbfValue } from '@afterlife/dbf';
 import { Button, Card, cn } from '@afterlife/ui';
 import {
   actionForm,
+  businessFor,
+  fbrBillFrom,
+  fbrInvoice,
   receiptOf,
   type ActionResult,
   type Receipt,
@@ -10,11 +13,14 @@ import {
 } from '@afterlife/vessel';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { submitFbrInvoice, type FbrState } from '../lib/fbr-client';
 import { useWord } from '../lib/use-word';
 import { displayValue, money, searchRecords } from '../lib/vessel-views';
 import { VesselReceipt } from './VesselReceipt';
 
 type Line = Record<string, string>;
+
+const API = process.env.NEXT_PUBLIC_API_URL;
 
 /**
  * An action as a fast form (Prompt 59), for saving a bill: search the medicine as you type, tap it
@@ -26,9 +32,12 @@ export function VesselBill({
   actionId,
   dataVersion = 0,
   onSaved,
+  projectId,
 }: {
   vessel: Vessel;
   actionId: string;
+  /** The project, to send the bill's FBR invoice for (Prompt 86). */
+  projectId?: string;
   /** Changes when the records changed under the form (the server's came back). */
   dataVersion?: number;
   onSaved: () => void | Promise<void>;
@@ -55,6 +64,8 @@ export function VesselBill({
   const [done, setDone] = useState<{ key: string; total: string } | null>(null);
   // The receipt of the bill just saved (Prompt 61), until the next bill is started.
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  // The FBR invoice of the bill just saved (Prompt 86): sent, issued, refused, or waiting.
+  const [fbr, setFbr] = useState<FbrState | null>(null);
   const [busy, setBusy] = useState(false);
   const [generation, setGeneration] = useState(0);
   // The line just added or added to: scrolled into view, above the sticky totals card on a phone
@@ -121,6 +132,7 @@ export function VesselBill({
     setQuery('');
     setDone(null);
     setReceipt(null);
+    setFbr(null);
   }
   const setLine = (i: number, patch: Line) =>
     setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -138,11 +150,35 @@ export function VesselBill({
     });
     const paper = await receiptOf(vessel.soul, actionId, r, vessel.store);
     setReceipt(paper.rows.length || paper.totals.length ? paper : null);
+    // The FBR invoice, for an app that makes sales tax bills and has its business details.
+    const business = businessFor(vessel.soul);
+    const bill =
+      business && projectId ? await fbrBillFrom(vessel.soul, actionId, r, vessel.store) : null;
+    if (bill && business && projectId) {
+      const invoice = fbrInvoice(bill, business);
+      setFbr({ phase: 'sending', invoice });
+      void submitFbrInvoice(API, projectId, invoice).then(setFbr);
+    } else setFbr(null);
     setLines([]);
     setValues({});
     setPreview(null);
     setGeneration((g) => g + 1);
     await onSaved();
+  }
+
+  // An invoice that waited for the network goes as soon as the phone is back online.
+  useEffect(() => {
+    if (fbr?.phase !== 'waiting' || !projectId) return;
+    const again = () => void submitFbrInvoice(API, projectId, fbr.invoice).then(setFbr);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [fbr, projectId]);
+
+  function newBill() {
+    setDone(null);
+    setReceipt(null);
+    setFbr(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const refusedFor = (line?: number) =>
@@ -166,7 +202,18 @@ export function VesselBill({
             : t('savedRecord', { name: word(form.header.entity.name), key: done.key })}
         </p>
       ) : null}
-      {done && receipt ? <VesselReceipt receipt={receipt} /> : null}
+      {done && receipt ? <VesselReceipt receipt={receipt} fbr={fbr} /> : null}
+      {done ? (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={newBill}
+          className="min-h-12 w-full"
+          data-testid="vessel-new-bill"
+        >
+          {t('newBill')}
+        </Button>
+      ) : null}
 
       {headerLink ? (
         <div className="space-y-1">
@@ -405,11 +452,15 @@ export function VesselBill({
         </p>
       ))}
 
-      {/* The running total, worked out by the Soul's rules: sticky over the bottom navigation. */}
+      {/* The running total, worked out by the Soul's rules: sticky over the bottom navigation.
+          Just after a save it is not sticky, so it never covers the receipt (seen on a phone). */}
       <Card
         data-testid="vessel-totals"
         aria-live="polite"
-        className="sticky bottom-20 z-10 space-y-1 bg-graveyard md:bottom-4"
+        className={cn(
+          'z-10 space-y-1 bg-graveyard',
+          done ? 'static' : 'sticky bottom-20 md:bottom-4',
+        )}
       >
         <dl className="space-y-1">
           {totals.map((f, i) => {
