@@ -16,10 +16,11 @@ describe('pnpm ci:local (review fix)', () => {
     expect(scripts['ci:local']).toBe('node scripts/ci-local.mjs');
   });
 
-  it('runs lint, typecheck, tests (2000 runs), e2e, the export, the proof, then the Docker checks', () => {
+  it('runs lint, typecheck, the audit, tests (2000 runs), e2e, the export, the proof, then the Docker checks', () => {
     expect(planSteps({ docker: true }).map((s) => s.name)).toEqual([
       'lint',
       'typecheck',
+      'audit',
       'test (FC_NUM_RUNS=2000)',
       'e2e',
       'export',
@@ -64,6 +65,7 @@ describe('pnpm ci:local (review fix)', () => {
     expect(planSteps({ docker: false }).map((s) => s.name)).toEqual([
       'lint',
       'typecheck',
+      'audit',
       'test (FC_NUM_RUNS=2000)',
       'e2e',
       'export',
@@ -232,6 +234,14 @@ describe('pnpm graveyard:build / graveyard:test (Prompt 11)', () => {
     expect(IMAGE).toBe('afterlife-dos-toolchain:2026-11-01');
     expect(readFileSync(resolve(root, 'samples/graveyard/toolchain/Dockerfile'), 'utf8')).toContain(
       '2026-11-01-Build',
+    );
+  });
+});
+
+describe('the audit step (Prompt 96)', () => {
+  it('fails on a high or critical advisory in a production dependency', () => {
+    expect(planSteps({ docker: false }).find((s) => s.name === 'audit')!.cmd).toBe(
+      'pnpm audit --prod --audit-level high',
     );
   });
 });
