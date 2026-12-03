@@ -3,6 +3,7 @@
 import {
   verifyCertificate,
   newSigningKey,
+  projectRef,
   soulSha256,
   type SigningKey,
 } from '@afterlife/certificate';
@@ -39,7 +40,10 @@ const LINES = [
 
 /** A project with its Soul, a proof run of it, and (optionally) the undertake step's report. */
 async function setup(
-  opts: { failed?: number; undertake?: { soulVersion: number; matches: boolean } | null } = {},
+  opts: {
+    failed?: number;
+    undertake?: { soulVersion: number; matches: boolean; written?: boolean } | null;
+  } = {},
 ) {
   const [p] = await t.db
     .insert(projects)
@@ -69,7 +73,11 @@ async function setup(
       projectId: p!.id,
       step: 'undertake',
       status: 'done',
-      output: { soulVersion: u.soulVersion, reconciliation: { matches: u.matches, lines: LINES } },
+      output: {
+        soulVersion: u.soulVersion,
+        reconciliation: { matches: u.matches, lines: LINES },
+        ...(u.written === undefined ? {} : { written: u.written }),
+      },
     });
   return {
     project: p!,
@@ -110,9 +118,11 @@ describe('issueCertificate', () => {
     const v = await verifyCertificate(cert, key.publicKey);
     expect(v.ok).toBe(true);
     if (!v.ok) return;
+    expect(v.payload).not.toHaveProperty('project');
     expect(v.payload).toMatchObject({
+      version: 2,
       id: r.id,
-      project: s.project.id,
+      ref: await projectRef(s.project.id),
       app: { name: 'Shifa Medical Store', source: 'graveyard', sourceApp: 'shifa' },
       soul: { version: 1, sha256: await soulSha256(s.soul.ir) },
       proof: {
@@ -123,11 +133,54 @@ describe('issueCertificate', () => {
         failed: 0,
         skipped: 2,
         accepted: 0,
+        reused: 0,
       },
+      // Nothing said which actions were proved: all of the Soul's.
+      coverage: {
+        proved: SHIFA_AS_IT_RUNS_SOUL.actions.map((a) => ({ id: a.id, name: a.name })),
+        notReborn: [],
+      },
+      data: { written: true },
       reconciliation: { matches: true, lines: LINES },
       acceptedDivergences: [],
       issuer: { keyId: key.keyId },
     });
+  });
+
+  it('says how many cases it kept from the last proof, and which actions it covers', async () => {
+    const s = await setup();
+    const [first] = SHIFA_AS_IT_RUNS_SOUL.actions;
+    const r = await issueCertificate(t.db, {
+      project: s.project,
+      soul: { id: s.soul.id, version: s.soul.version, ir: s.soul.ir },
+      run: { id: s.run.id, seed: 1998 },
+      proof: { ...s.proof, reused: 15 },
+      coverage: {
+        proved: [{ id: first!.id, name: first!.name }],
+        notReborn: [{ actionId: 'add-payment', name: 'Add a payment', reason: 'FEE: no rule' }],
+      },
+      key,
+    });
+    expect(r.issued).toBe(true);
+    if (!r.issued) return;
+    const [row] = await t.db.select().from(certificates).where(eq(certificates.id, r.id));
+    expect(row!.payload).toMatchObject({
+      proof: { reused: 15 },
+      coverage: {
+        proved: [{ id: first!.id, name: first!.name }],
+        notReborn: [{ id: 'add-payment', name: 'Add a payment', missing: 'FEE: no rule' }],
+      },
+    });
+  });
+
+  it('says the migration was checked, not written, when phones had synced first', async () => {
+    const r = await issue(
+      await setup({ undertake: { soulVersion: 1, matches: true, written: false } }),
+    );
+    expect(r.issued).toBe(true);
+    if (!r.issued) return;
+    const [row] = await t.db.select().from(certificates).where(eq(certificates.id, r.id));
+    expect(row!.payload).toMatchObject({ data: { written: false } });
   });
 
   it('lists the differences the owner chose to fix, by their own words', async () => {

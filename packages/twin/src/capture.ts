@@ -3,8 +3,15 @@
 // diff, in the data files' own format, and when it happened. Polling, not file-system events: a
 // DOS program writes a DBF in several steps, and on some Windows folders watch events do not come.
 // A file caught half written cannot be read; it is read again on the next look.
-import { diffSnapshots, isEmptyDiff, type Snapshot, type SnapshotDiff } from '@afterlife/dbf';
-import { snapshotDir } from '@afterlife/dbf/node';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  diffSnapshots,
+  isEmptyDiff,
+  snapshot,
+  type Snapshot,
+  type SnapshotDiff,
+} from '@afterlife/dbf';
 
 export type TwinEvent = {
   /** 1, 2, 3, ... from the start of this capture. */
@@ -13,7 +20,29 @@ export type TwinEvent = {
   /** The DBF files that changed. */
   files: string[];
   diff: SnapshotDiff;
+  /** Made at a restart, from the changes made while afterlife-twin was off (Prompt 83). */
+  catchUp?: true;
 };
+
+/** What afterlife-twin keeps between runs: the data files as last sent, and the last number. */
+type SavedState = { seq: number; files: Record<string, string> };
+
+/** The folder's .DBF files, as bytes (a snapshot keeps only what it parsed). */
+function readDbfFiles(dir: string): Record<string, Uint8Array> {
+  const files: Record<string, Uint8Array> = {};
+  for (const name of readdirSync(dir)) {
+    if (!/\.dbf$/i.test(name)) continue;
+    files[name] = new Uint8Array(readFileSync(path.join(dir, name)));
+  }
+  return files;
+}
+
+const toBase64 = (files: Record<string, Uint8Array>) =>
+  Object.fromEntries(Object.entries(files).map(([k, v]) => [k, Buffer.from(v).toString('base64')]));
+const fromBase64 = (files: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(files).map(([k, v]) => [k, new Uint8Array(Buffer.from(v, 'base64'))]),
+  );
 
 export type CaptureOptions = {
   dir: string;
@@ -30,6 +59,11 @@ export type CaptureOptions = {
   onFatal?: (e: Error) => void;
   /** For tests: runs before each look (a slow disk). */
   beforeLook?: () => Promise<void> | void;
+  /**
+   * Where to keep what was last sent, so a restart sends the changes made while it was off, as
+   * one catch-up change, and never one twice (Prompt 83). Absent: every start is a fresh start.
+   */
+  stateFile?: string;
 };
 
 export type Capture = {
@@ -56,7 +90,34 @@ export function createCapture(opts: CaptureOptions): Capture {
   const log = opts.log ?? (() => {});
   let last: Snapshot | null = null;
   let seq = 0;
-  const queue: TwinEvent[] = [];
+  /** Each change waiting to be sent, with the data files as they were after it. */
+  const queue: { event: TwinEvent; files: Record<string, Uint8Array> }[] = [];
+  let loaded = false;
+  let resumed = false;
+
+  function save(state: SavedState) {
+    if (!opts.stateFile) return;
+    mkdirSync(path.dirname(opts.stateFile), { recursive: true });
+    const tmp = `${opts.stateFile}.tmp`;
+    writeFileSync(tmp, JSON.stringify(state));
+    renameSync(tmp, opts.stateFile);
+  }
+
+  /** The state from the last run: the files as last sent become the starting point. */
+  async function load() {
+    if (loaded || !opts.stateFile) return;
+    loaded = true;
+    let saved: SavedState;
+    try {
+      saved = JSON.parse(readFileSync(opts.stateFile, 'utf8')) as SavedState;
+    } catch {
+      return;
+    }
+    last = await snapshot(fromBase64(saved.files));
+    seq = saved.seq;
+    resumed = true;
+    log(`resuming after change ${seq}: what changed while afterlife-twin was off is sent first`);
+  }
   let timer: ReturnType<typeof setInterval> | null = null;
   let running: Promise<unknown> = Promise.resolve();
   let stopped = false;
@@ -64,9 +125,11 @@ export function createCapture(opts: CaptureOptions): Capture {
   async function flush() {
     while (queue.length && !stopped) {
       try {
-        const taken = await opts.post(queue[0]!);
-        log(`sent change ${typeof taken === 'number' ? taken : queue[0]!.seq}`);
+        const next = queue[0]!;
+        const taken = await opts.post(next.event);
+        log(`sent change ${typeof taken === 'number' ? taken : next.event.seq}`);
         queue.shift();
+        save({ seq: next.event.seq, files: toBase64(next.files) });
       } catch (e) {
         if ((e as { fatal?: boolean }).fatal) {
           // Nothing more will be taken: stop looking instead of sending it again every interval.
@@ -77,7 +140,7 @@ export function createCapture(opts: CaptureOptions): Capture {
           opts.onFatal?.(e as Error);
           return;
         }
-        log(`could not send change ${queue[0]!.seq} yet: ${(e as Error).message}`);
+        log(`could not send change ${queue[0]!.event.seq} yet: ${(e as Error).message}`);
         return;
       }
     }
@@ -85,10 +148,13 @@ export function createCapture(opts: CaptureOptions): Capture {
 
   async function tick(): Promise<TwinEvent | null> {
     if (stopped) return null;
+    await load();
     let next: Snapshot;
+    let files: Record<string, Uint8Array>;
     await opts.beforeLook?.();
     try {
-      next = await snapshotDir(opts.dir);
+      files = readDbfFiles(opts.dir);
+      next = await snapshot(files);
     } catch (e) {
       // Half written, or the folder is busy: the next look reads it.
       log(`skipped a look: ${(e as Error).message}`);
@@ -102,10 +168,12 @@ export function createCapture(opts: CaptureOptions): Capture {
       const diff = diffSnapshots(before, next);
       if (!isEmptyDiff(diff)) {
         event = { seq: ++seq, occurredAt: now().toISOString(), files: changed(diff), diff };
-        queue.push(event);
-        log(`change ${event.seq}: ${event.files.join(', ')}`);
+        if (resumed) event.catchUp = true;
+        queue.push({ event, files });
+        log(`change ${event.seq}${event.catchUp ? ' (catch-up)' : ''}: ${event.files.join(', ')}`);
       }
-    }
+    } else save({ seq, files: toBase64(files) });
+    resumed = false;
     await flush();
     return event;
   }
