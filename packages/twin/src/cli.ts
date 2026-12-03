@@ -20,6 +20,7 @@ if (!existsSync(o.dir)) {
 const capture = createCapture({
   dir: o.dir,
   intervalMs: o.intervalMs,
+  stateFile: o.stateFile,
   post: httpPoster({ api: o.api, projectId: o.project, token: o.token }),
   log: (m) => console.log(`[${new Date().toISOString()}] ${m}`),
   // The shop switched over: the old app's data is frozen, so there is nothing more to watch.

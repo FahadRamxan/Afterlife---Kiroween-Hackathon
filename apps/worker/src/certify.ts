@@ -5,6 +5,7 @@
 import {
   ISSUER,
   canonicalize,
+  projectRef,
   signCertificate,
   soulSha256,
   type CertificatePayload,
@@ -21,6 +22,13 @@ import {
   type Db,
 } from '@afterlife/db';
 
+/** Every action of a Soul, by id and name: what a proof covers when nothing says otherwise. */
+const soulActions = (ir: unknown) =>
+  ((ir as { actions?: { id: string; name: string }[] }).actions ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+  }));
+
 /** The data files a Soul describes: a fix changes rules, never these (Prompt 74). */
 const entitiesOf = (ir: unknown) => canonicalize((ir as { entities?: unknown }).entities ?? null);
 
@@ -28,7 +36,20 @@ export type CertifyInput = {
   project: { id: string; name: string; source: string; sourceApp: string };
   soul: { id: string; version: number; ir: unknown };
   run: { id: string; seed: number };
-  proof: { numRuns: number; passed: number; failed: number; skipped: number; accepted: number };
+  proof: {
+    numRuns: number;
+    passed: number;
+    failed: number;
+    skipped: number;
+    accepted: number;
+    /** Cases kept from the last proof rather than run again (Prompt 74). */
+    reused?: number;
+  };
+  /** The actions proved, and those not reborn yet with why (Prompt 81). Absent: all of them. */
+  coverage?: {
+    proved: { id: string; name: string }[];
+    notReborn: { actionId: string; name: string; reason: string }[];
+  };
   key: SigningKey | null;
 };
 
@@ -36,6 +57,8 @@ export type CertifyResult = { issued: true; id: string } | { issued: false; reas
 
 type UndertakeOutput = {
   soulVersion?: number;
+  /** False when phones had synced sales first: the migration was then only checked (Prompt 66). */
+  written?: boolean;
   reconciliation?: { matches: boolean; lines: CertificatePayload['reconciliation']['lines'] };
 } | null;
 
@@ -90,10 +113,11 @@ export async function issueCertificate(db: Db, x: CertifyInput): Promise<Certify
   const id = uuidv7();
   const payload: CertificatePayload = {
     kind: 'afterlife.rebirth-certificate',
-    version: 1,
+    version: 2,
     id,
     issuedAt: new Date().toISOString(),
-    project: x.project.id,
+    // Never the project id: with no login it opens all of a project's data (Prompt 83).
+    ref: await projectRef(x.project.id),
     app: { name: x.project.name, source: x.project.source, sourceApp: x.project.sourceApp },
     soul: { version: x.soul.version, sha256: await soulSha256(x.soul.ir) },
     proof: {
@@ -104,7 +128,17 @@ export async function issueCertificate(db: Db, x: CertifyInput): Promise<Certify
       failed: x.proof.failed,
       skipped: x.proof.skipped,
       accepted: x.proof.accepted,
+      reused: x.proof.reused ?? 0,
     },
+    coverage: {
+      proved: x.coverage?.proved ?? soulActions(x.soul.ir),
+      notReborn: (x.coverage?.notReborn ?? []).map((n) => ({
+        id: n.actionId,
+        name: n.name,
+        missing: n.reason,
+      })),
+    },
+    data: { written: out.written !== false },
     reconciliation: {
       matches: true,
       lines: out.reconciliation.lines.map((l) => ({

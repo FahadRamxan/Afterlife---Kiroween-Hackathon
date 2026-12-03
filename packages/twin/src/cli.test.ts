@@ -114,11 +114,25 @@ describe('parseCli', () => {
     expect(
       parseCli(['--api', api, '--project', PROJECT, '--dir', '.', '--interval', '250'], {
         AFTERLIFE_TWIN_TOKEN: TOKEN,
+        HOME: '/shop',
       }),
     ).toEqual({
       ok: true,
-      options: { api, project: PROJECT, token: TOKEN, dir: '.', intervalMs: 250 },
+      options: {
+        api,
+        project: PROJECT,
+        token: TOKEN,
+        dir: '.',
+        intervalMs: 250,
+        // Prompt 83: what was last sent is kept outside the shop's data folder by default.
+        stateFile: path.join('/shop', '.afterlife-twin', `${PROJECT}.json`),
+      },
     });
+    const own = parseCli(
+      ['--api', api, '--project', PROJECT, '--dir', '.', '--state', 'twin.json'],
+      { AFTERLIFE_TWIN_TOKEN: TOKEN },
+    );
+    expect(own.ok && own.options.stateFile).toBe('twin.json');
     const bad = parseCli(['--dir', '.'], {});
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.message).toMatch(/--api.*--project.*--token/s);
@@ -159,6 +173,9 @@ describe('the afterlife-twin CLI', () => {
         dir,
         '--interval',
         '150',
+        // Its own state file: never the shop owner's home folder from a test.
+        '--state',
+        path.join(dir, 'twin-state.json'),
       ],
       { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] },
     );

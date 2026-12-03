@@ -133,4 +133,57 @@ describe('createCapture', () => {
     expect(logs).toContain('stopped: switched over');
     expect(logs.some((m) => m.startsWith('could not send'))).toBe(false);
   });
+  // @spec ghost-twin#1.1 Prompt 83: a restarted capture sends what changed while it was off.
+  it('a restart sends what changed while it was off, once, as a catch-up', async () => {
+    put('MEDICINE.DBF', MEDICINE);
+    const stateFile = path.join(dir, 'state', 'twin.json');
+    const sent: TwinEvent[] = [];
+    const first = createCapture({ dir, stateFile, post: async (e) => void sent.push(e) });
+    expect(await first.tick()).toBeNull();
+    put('MEDICINE.DBF', {
+      ...MEDICINE,
+      records: [{ deleted: false, values: { CODE: 'PAN500', QTY: '238' } }, MEDICINE.records[1]!],
+    });
+    expect((await first.tick())!.seq).toBe(1);
+    // afterlife-twin is off: two more sales happen.
+    put('MEDICINE.DBF', {
+      ...MEDICINE,
+      records: [
+        { deleted: false, values: { CODE: 'PAN500', QTY: '230' } },
+        { deleted: false, values: { CODE: 'INS100', QTY: '10' } },
+      ],
+    });
+    const second = createCapture({ dir, stateFile, post: async (e) => void sent.push(e) });
+    const catchUp = (await second.tick())!;
+    expect(catchUp).toMatchObject({ seq: 2, catchUp: true, files: ['MEDICINE.DBF'] });
+    expect(catchUp.diff.tables['MEDICINE.DBF']!.updated.map((u) => u.changes[0])).toEqual([
+      { field: 'QTY', before: '238', after: '230', delta: '-8' },
+      { field: 'QTY', before: '12', after: '10', delta: '-2' },
+    ]);
+    // Nothing changed since: nothing more, and the first sale was never sent twice.
+    expect(await second.tick()).toBeNull();
+    expect(sent.map((e) => e.seq)).toEqual([1, 2]);
+  });
+
+  it('a change that could not be sent before a stop is sent after the restart', async () => {
+    put('MEDICINE.DBF', MEDICINE);
+    const stateFile = path.join(dir, 'twin.json');
+    const down = createCapture({
+      dir,
+      stateFile,
+      post: async () => {
+        throw new Error('offline');
+      },
+    });
+    await down.tick();
+    put('MEDICINE.DBF', { ...MEDICINE, records: [MEDICINE.records[0]!] });
+    await down.tick();
+    expect(down.pending()).toBe(1);
+    const sent: TwinEvent[] = [];
+    const up = createCapture({ dir, stateFile, post: async (e) => void sent.push(e) });
+    await up.tick();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!).toMatchObject({ catchUp: true });
+    expect(sent[0]!.diff.tables['MEDICINE.DBF']!.deleted).toHaveLength(1);
+  });
 });

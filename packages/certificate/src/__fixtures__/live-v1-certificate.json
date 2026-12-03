@@ -1,0 +1,156 @@
+{
+  "algorithm": "Ed25519",
+  "canonicalization": "RFC8785",
+  "payload": {
+    "acceptedDivergences": [
+      { "id": "two-digit-year:medicine.expiry", "text": "EXPIRY is compared with four-digit years" }
+    ],
+    "app": { "name": "Shifa Medical Store", "source": "graveyard", "sourceApp": "shifa" },
+    "id": "01a23603-82d4-77a5-a60d-d6ab0091da0b",
+    "issuedAt": "2026-12-02T09:08:49.492Z",
+    "issuer": { "keyId": "7333fe67b5b0f24b", "name": "Afterlife (Matrix AE)" },
+    "kind": "afterlife.rebirth-certificate",
+    "project": "01a235f2-4433-7cd0-9cf4-d05fb50bf1c4",
+    "proof": {
+      "accepted": 6,
+      "cases": 50,
+      "failed": 0,
+      "passed": 44,
+      "runId": "01a235fe-0501-7007-a938-c2500ea4e3fa",
+      "seed": 27407858,
+      "skipped": 0
+    },
+    "reconciliation": {
+      "lines": [
+        {
+          "after": "4",
+          "before": "4",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLITEM.DBF",
+          "total": "records"
+        },
+        {
+          "after": "5",
+          "before": "5",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLITEM.DBF",
+          "total": "sum of LINE"
+        },
+        {
+          "after": "129",
+          "before": "129",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLITEM.DBF",
+          "total": "sum of QTY"
+        },
+        {
+          "after": "764.5",
+          "before": "764.5",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLITEM.DBF",
+          "total": "sum of PRICE"
+        },
+        {
+          "after": "5948",
+          "before": "5948",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLITEM.DBF",
+          "total": "sum of AMOUNT"
+        },
+        {
+          "after": "3",
+          "before": "3",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLS.DBF",
+          "total": "records"
+        },
+        {
+          "after": "5948",
+          "before": "5948",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLS.DBF",
+          "total": "sum of SUBTOTAL"
+        },
+        {
+          "after": "560",
+          "before": "560",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLS.DBF",
+          "total": "sum of DISCOUNT"
+        },
+        {
+          "after": "915.96",
+          "before": "915.96",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLS.DBF",
+          "total": "sum of GST"
+        },
+        {
+          "after": "6303.96",
+          "before": "6303.96",
+          "ok": true,
+          "rejected": "0",
+          "table": "BILLS.DBF",
+          "total": "sum of TOTAL"
+        },
+        {
+          "after": "8",
+          "before": "8",
+          "ok": true,
+          "rejected": "0",
+          "table": "CUSTOMER.DBF",
+          "total": "records"
+        },
+        {
+          "after": "40",
+          "before": "40",
+          "ok": true,
+          "rejected": "0",
+          "table": "MEDICINE.DBF",
+          "total": "records"
+        },
+        {
+          "after": "2944.7",
+          "before": "2944.7",
+          "ok": true,
+          "rejected": "0",
+          "table": "MEDICINE.DBF",
+          "total": "sum of PRICE"
+        },
+        {
+          "after": "4175",
+          "before": "4175",
+          "ok": true,
+          "rejected": "0",
+          "table": "MEDICINE.DBF",
+          "total": "sum of QTY"
+        },
+        {
+          "after": "125500",
+          "before": "125500",
+          "ok": true,
+          "rejected": "0",
+          "table": "all",
+          "total": "stock value"
+        }
+      ],
+      "matches": true
+    },
+    "soul": {
+      "sha256": "5756ececd66bcd814f1f2e9760618db8e26ef3f97b029e30fe2b8ba383449173",
+      "version": 2
+    },
+    "version": 1
+  },
+  "publicKey": "7a0e4a5f34667d4da966f9f57077deac84f4db2ce2e38808abb0b70fd91c43a6",
+  "signature": "21fb7b014d159e451dccc6d8485a48735f6fd8cb062ed4c4a531453be6225a41a7e58845b56a06cf658f7669a45bfb21baf2f5a8d8f5a08b62ef3bb74631580a"
+}
