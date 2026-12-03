@@ -93,7 +93,7 @@ GitHub Actions is off for this repo, so every check runs locally. The workflow f
 5. **Nightly** (written, not scheduled before the deadline): a Kiro Crew job that runs `pnpm ci:local` on its own clone of `main` and sends the result.
 6. **After a deploy**: `pnpm smoke:prod <url>`.
 
-Current counts: 2119 unit and property tests in 238 files (integration and Postgres tests included), and 154 Playwright tests (as of Prompt 80). The worker integration tests and several e2e tests run the real sample apps in js-dos (headless Chromium), so a test run boots DOS dozens of times.
+Current counts: 2314 unit and property tests in 266 files (integration and Postgres tests included), and 177 Playwright tests (as of 4 December). The worker integration tests and several e2e tests run the real sample apps in js-dos (headless Chromium), so a test run boots DOS dozens of times.
 
 ## Coverage
 
@@ -101,12 +101,12 @@ Package code coverage from `pnpm test:coverage` (HTML report in `coverage/`). Th
 
 | Metric     | %   | Covered     |
 | ---------- | --- | ----------- |
-| Lines      | 93% | 8590/9226   |
-| Statements | 92% | 10262/11165 |
-| Functions  | 94% | 2638/2793   |
-| Branches   | 85% | 6089/7149   |
+| Lines      | 93% | 9684/10384  |
+| Statements | 92% | 11598/12610 |
+| Functions  | 94% | 2980/3161   |
+| Branches   | 85% | 7108/8372   |
 
-As of Prompt 80. The code covered grew by half since Prompt 60 (receipts and export, the Surgeon, the Undertaker, the Oracle, the certificate, the Exorcist, Ghost Twin and the speech client), and line coverage rose from 91% to 93%. On a busy machine, run it with fewer workers (`pnpm exec vitest run --coverage --maxWorkers 3`): with every file at once under coverage, the Postgres and emulator tests time out. Property tests run with `FC_NUM_RUNS=100` in the git hooks and 2000 in `pnpm ci:local`.
+As of 4 December. Since Prompt 80 the code covered grew by about an eighth (8590 to 9684 lines: the learned certificates, the blind test, certificate version 2, the FBR invoice, the rules in plain words, the redacting logger), and line coverage stayed at 93%. From Prompt 60 to 80 it grew by half (receipts and export, the Surgeon, the Undertaker, the Oracle, the certificate, the Exorcist, Ghost Twin and the speech client), and line coverage rose from 91% to 93%. On a busy machine, run it with fewer workers (`pnpm exec vitest run --coverage --maxWorkers 3`): with every file at once under coverage, the Postgres and emulator tests time out. Property tests run with `FC_NUM_RUNS=100` in the git hooks and 2000 in `pnpm ci:local`.
 
 ## Status
 
