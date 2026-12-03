@@ -224,7 +224,8 @@
         "rate-limited": "Too many requests from your address.",
         "error": "The steps cannot be shown."
       },
-      "recordedDone": "Recorded run: replayed from a real run saved earlier"
+      "recordedDone": "Recorded run: replayed from a real run saved earlier",
+      "show": "Show the six steps"
     },
     "soul": {
       "loading": "Opening the Soul…",
@@ -434,7 +435,9 @@
       "reused": "{n} cases kept from the last proof: the change does not touch them.",
       "divergence": "Accepted divergence:",
       "acceptedOne": "Fixed",
-      "notRebornTitle": "Not reborn yet, so not proved:"
+      "notRebornTitle": "Not reborn yet, so not proved:",
+      "ghosts": "The Exorcist found {n, plural, one {# ghost} other {# ghosts}} in the old app itself. If these differences are one of them, decide on the Exorcism tab: a Fix is proved again, and the certificate follows when nothing differs.",
+      "ghostsLink": "Open the Exorcism tab"
     },
     "exorcism": {
       "title": "Ghosts of the old app",
@@ -506,7 +509,8 @@
       "connect": "Connect the shop PC",
       "connectBody": "Run the capture tool on the PC with the old app. It sends each change to the data files here. The token is shown once.",
       "makeToken": "Make a token",
-      "newToken": "Make a new token (the old one stops working)"
+      "newToken": "Make a new token (the old one stops working)",
+      "introSwitched": "The shop has switched over: the reborn app is now the one in use, and the old app’s data is frozen as it was at the switch."
     },
     "living": {
       "title": "Say a rule change",
@@ -522,6 +526,14 @@
       "heardFrom": "Heard by {source}",
       "normalised": "With its numbers read:",
       "next": "Turning this into a proposed rule change is not built yet."
+    },
+    "tabIntro": {
+      "possession": "The Possessor explores the old program by itself, in an emulator, and records what every key changed in its data files.",
+      "soul": "What the Archaeologist found: the data, the screens and the rules, each one checked against everything that was seen.",
+      "proof": "The Oracle runs the same bills on the real old program and on the reborn app, and compares them case by case.",
+      "exorcism": "The old app’s own bugs, found by the Exorcist with evidence from its screens. For each one the owner decides: keep it or fix it.",
+      "ghost-twin": "Before the switch, the reborn app replays every real sale the old app makes, and shows when the shop is ready to switch.",
+      "living-soul": "Speak or type a change to the rules. Today it shows what it heard and the numbers in it; turning that into a rule change needs a model."
     }
   },
   "vessel": {

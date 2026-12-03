@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { LiveEvent } from '../lib/live';
 import { proofProgress, type Proof } from '../lib/proof';
+import { getExorcisms } from '../lib/exorcism';
 import { getSteps } from '../lib/steps';
 import { EmptyState } from './EmptyState';
 import { ProofPanel } from './ProofPanel';
@@ -33,15 +34,28 @@ export function ProofTab({
     [events],
   );
   const [proof, setProof] = useState<Proof | null>(null);
+  // Ghosts the Exorcist found and the owner has not decided yet: the differences may be one of them.
+  const [ghosts, setGhosts] = useState(0);
   useEffect(() => {
     let alive = true;
     getSteps(API, projectId).then((r) => {
       if (alive && r.ok) setProof(r.steps.find((s) => s.step === 'prove')?.proof ?? null);
+    });
+    getExorcisms(API, projectId).then((r) => {
+      if (alive && r.ok) setGhosts(r.findings.filter((f) => f.decision === 'pending').length);
     });
     return () => {
       alive = false;
     };
   }, [projectId, ends]);
   if (!progress && !proof) return <EmptyState body={t('empty.proof')} />;
-  return <ProofPanel name={name} progress={progress} proof={proof} />;
+  return (
+    <ProofPanel
+      name={name}
+      progress={progress}
+      proof={proof}
+      ghosts={ghosts}
+      exorcismHref={`/raise/${encodeURIComponent(projectId)}?tab=exorcism`}
+    />
+  );
 }

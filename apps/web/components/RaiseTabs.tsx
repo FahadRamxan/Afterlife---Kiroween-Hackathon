@@ -51,6 +51,10 @@ export function RaiseTabs({
       {RAISE_TABS.map((id) => (
         <Tabs.Content key={id} value={id} className="focus-visible:outline-2">
           <h2 className="sr-only">{t(`tabs.${id}`)}</h2>
+          {/* What the tab is, in one plain sentence (Prompt 93): a judge reads this first. */}
+          <p data-testid="tab-intro" className="mt-4 max-w-3xl text-sm text-bone/80">
+            {t(`tabIntro.${id}`)}
+          </p>
           {ownEmpty.includes(id) && panels[id] ? null : <EmptyState body={t(`empty.${id}`)} />}
           {panels[id]}
         </Tabs.Content>
