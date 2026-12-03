@@ -88,5 +88,11 @@
     "*.{json,md,yml,yaml,css}": [
       "prettier --write"
     ]
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0",
+      "postcss@<8.5.23": "^8.5.23"
+    }
   }
 }
