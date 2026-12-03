@@ -625,8 +625,62 @@
   },
   "playground": {
     "title": "Judge Playground",
-    "emptyTitle": "The guided tour is being built",
-    "emptyBody": "Raise a dead app in five minutes, with no login.",
+    "subtitle": "A guided path through the whole product in about ten minutes, with no login and no model: an old app possessed, its rules, the proof, a ghost exorcised, a signed certificate and the reborn app.",
+    "tour": {
+      "title": "The guided path",
+      "intro": "It uses a recorded run of Shifa Medical Store: a real run on the 1998 program, replayed fast. Only the Fix in step 5 runs live, on the real old program on our server.",
+      "start": "Start with a recorded run of Shifa",
+      "starting": "Starting…",
+      "started": "Started: a recorded run of Shifa.",
+      "again": "Start again",
+      "done": "Done",
+      "proving": "Proving the fixed app on the real 1998 program, case by case. This takes about 6 minutes; the certificate appears here when it is done.",
+      "gone": "This run is no longer on the server. Start a new one.",
+      "failed": {
+        "unconfigured": "The API is not configured, so the run cannot start.",
+        "down": "The API did not answer, so the run did not start.",
+        "not-found": "The API could not find Shifa.",
+        "rate-limited": "Too many runs from your address.",
+        "error": "The API could not start the run:"
+      },
+      "steps": {
+        "pick": {
+          "title": "Pick a dead app",
+          "why": "Shifa Medical Store is a 1998 DOS pharmacy program our team wrote, with hidden rules and a planted Y2K bug. Afterlife never reads its source: only the program and its data files.",
+          "open": "Open"
+        },
+        "possess": {
+          "title": "Watch it being possessed",
+          "why": "An agent explores the running 1998 program by itself: every menu, every field, the edge values. After each key it reads what changed in the data files.",
+          "open": "Watch the possession"
+        },
+        "rules": {
+          "title": "See the rules it found",
+          "why": "From those changes the Archaeologist finds the rules: GST, the discount, the total and the stock limit. Every rule is checked against everything it saw, in English and Urdu.",
+          "open": "See the rules"
+        },
+        "proof": {
+          "title": "The proof",
+          "why": "Generated bills run on the real old program and on the reborn app, side by side. The differences are the old app's own Y2K bug: it treats medicine good until 2000 as expired.",
+          "open": "See the proof"
+        },
+        "exorcise": {
+          "title": "Exorcise a ghost",
+          "why": "On the Exorcism tab, press Fix on \"Medicine expiry is compared with two-digit years\". The fixed app is then proved again on the real 1998 program.",
+          "open": "Open the Exorcism tab"
+        },
+        "certificate": {
+          "title": "Check the certificate",
+          "why": "With no differences left, Afterlife signs a Rebirth Certificate. Its page checks the signature in your browser; scan its QR code with a phone.",
+          "open": "Open the certificate"
+        },
+        "bill": {
+          "title": "Make a bill in the reborn app",
+          "why": "Open the reborn app, on a phone if you can: make a bill, print or share the receipt, switch to Urdu, and try it with the network off.",
+          "open": "Open the reborn app"
+        }
+      }
+    },
     "tryout": {
       "title": "Try a rule",
       "body": "Rules in a Soul are written in a small expression language and worked out in exact decimals, never floats. Type a rule and its values; the answer appears below. Nothing is sent anywhere.",
