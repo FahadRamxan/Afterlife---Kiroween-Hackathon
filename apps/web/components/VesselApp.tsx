@@ -297,6 +297,7 @@ export function VesselApp({ projectId }: { projectId: string }) {
               vessel={vessel}
               actionId={view.actionId}
               dataVersion={dataVersion}
+              projectId={projectId}
               onSaved={async () => {
                 setDataVersion((n) => n + 1);
                 await countWaiting();

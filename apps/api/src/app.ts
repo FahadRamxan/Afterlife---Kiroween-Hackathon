@@ -13,6 +13,7 @@ import {
 import pkg from '../package.json' with { type: 'json' };
 import { certificateRoutes, type CertificateStore } from './certificates';
 import { dbfInspectRoutes } from './dbf-inspect';
+import { fbrClientFrom, fbrRoutes } from './fbr';
 import { exportRoutes, type ExportStore } from './export';
 import { exorcismRoutes, type ExorcismStore } from './exorcisms';
 import { twinRoutes, type TwinStore } from './twin';
@@ -179,6 +180,12 @@ export function buildApp(
   app.register(
     vesselRoutes(stores.vessel, {
       projectExists: async (id) => (await projects.get(id)) !== null,
+    }),
+  );
+  app.register(
+    fbrRoutes(fbrClientFrom(env.FBR_DI_TOKEN), {
+      projectExists: async (id) => (await projects.get(id)) !== null,
+      perMinute: limits.createPerMinute,
     }),
   );
   app.register(
