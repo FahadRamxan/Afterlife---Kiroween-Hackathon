@@ -41,6 +41,7 @@
     "db:migrate": "pnpm --filter @afterlife/db migrate",
     "db:migrate:down": "pnpm --filter @afterlife/db migrate:down",
     "db:seed": "pnpm --filter @afterlife/db seed",
+    "seed:demo": "pnpm db:seed",
     "db:generate": "pnpm --filter @afterlife/db generate",
     "pipeline:record": "pnpm --filter @afterlife/worker record",
     "soul:spec": "pnpm --filter @afterlife/soul spec"

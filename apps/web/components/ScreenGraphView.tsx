@@ -74,6 +74,10 @@ export function ScreenGraphView({ nodes, edges }: { nodes: GraphNode[]; edges: G
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
+          // Hidden from screen readers above, so nothing in it may take the focus (axe).
+          nodesFocusable={false}
+          edgesFocusable={false}
+          disableKeyboardA11y
           proOptions={{ hideAttribution: true }}
           colorMode="dark"
         >

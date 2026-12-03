@@ -289,6 +289,8 @@ export function GhostTwinTab({ projectId, events }: { projectId: string; events:
               lang="en"
               dir="ltr"
               data-testid="twin-token"
+              // It can scroll sideways, so the keyboard must reach it too (axe).
+              tabIndex={0}
               className="mt-2 overflow-x-auto rounded bg-black p-2 font-mono text-xs text-bone"
             >
               {`set AFTERLIFE_TWIN_TOKEN=${token}\npnpm twin --api ${API ?? '<api>'} --project ${projectId} --dir "C:\\DOSAPPS\\SHIFA"`}

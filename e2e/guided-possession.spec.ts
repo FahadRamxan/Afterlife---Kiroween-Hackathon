@@ -37,7 +37,7 @@ test("after a séance, possession walks the owner's path first", async ({ page }
   const saved = await (await page.request.get(`${API}/api/sessions/${id}`)).json();
   expect(saved.actions.map((a: { atMs?: number }) => typeof a.atMs)).toEqual(['number', 'number']);
 
-  await page.getByRole('button', { name: 'Run possess again, alone' }).click();
+  await page.getByRole('button', { name: 'Run again: possess, alone' }).click();
   const stats = page.getByTestId('possession-stats');
   await expect(stats.getByTestId('stat-guided')).toHaveText("2 steps on the owner's séance path", {
     timeout: 150_000,
