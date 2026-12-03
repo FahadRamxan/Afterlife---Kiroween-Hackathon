@@ -565,7 +565,8 @@
       "removeShort": "Remove",
       "empty": "Nothing on the bill yet: search above and tap to add.",
       "saved": "Bill {key} saved. Total Rs {total}.",
-      "savedRecord": "{name} {key} saved."
+      "savedRecord": "{name} {key} saved.",
+      "newBill": "Start a new bill"
     },
     "words": {
       "new_bill": "New bill",
@@ -614,6 +615,20 @@
       "print": "Print receipt",
       "whatsapp": "Send on WhatsApp",
       "pdf": "Download PDF"
+    },
+    "fbr": {
+      "title": "FBR digital invoice",
+      "number": "FBR invoice number:",
+      "simulated": "FBR-ready (sandbox, simulated): this demo has no FBR token, so the number comes from a simulated sandbox.",
+      "sandbox": "FBR-ready (sandbox): from FBR's sandbox, not yet live.",
+      "qr": "QR code of the FBR invoice number",
+      "rule72": "An FBR invoice can be cancelled or changed only within 72 hours; after that, only with the Commissioner’s approval (Sales Tax General Order 01 of 2026).",
+      "sending": "Sending the invoice to FBR’s sandbox…",
+      "waiting": "No network: the invoice waits on this phone and goes to FBR when the phone is back online. Its number then appears here.",
+      "refused": "FBR’s checks refused the invoice:",
+      "seller": "Seller: {name}, NTN {ntn} (sample values for the demo)",
+      "whyNow": "Your old program cannot issue FBR digital invoices. This one can, with your old rules: every bill gets its FBR invoice number and QR code.",
+      "off": "This server does not send FBR invoices yet."
     }
   },
   "verify": {
