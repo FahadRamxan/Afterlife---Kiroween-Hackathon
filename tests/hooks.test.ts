@@ -48,11 +48,21 @@ function runHook(name: string, event: unknown) {
   });
 }
 
+// @spec kiro-power#4 The soul-check hook.
+// @spec kiro-power#4.1 Routes packages/soul/src to the soul tests and ignores other paths.
 describe('.kiro/hooks files (Prompt 7)', () => {
-  it('defines the four event hooks', () => {
+  it('defines the five event hooks (soul-check added in Prompt 94)', () => {
     expect(Object.keys(hooks).sort()).toEqual(
-      ['a11y-check', 'pbt-on-oracle-change', 'spec-sync', 'test-on-save'].sort(),
+      ['a11y-check', 'pbt-on-oracle-change', 'soul-check', 'spec-sync', 'test-on-save'].sort(),
     );
+  });
+
+  it('soul-check has the same shape as test-on-save: a PostFileSave command hook', () => {
+    const s = hooks['soul-check']!;
+    const t = hooks['test-on-save']!;
+    expect(Object.keys(s).sort()).toEqual(Object.keys(t).sort());
+    expect(s.trigger).toBe('PostFileSave');
+    expect(Object.keys(s.action).sort()).toEqual(Object.keys(t.action).sort());
   });
 
   it.each(Object.keys(hooks))(
@@ -78,6 +88,11 @@ describe('.kiro/hooks files (Prompt 7)', () => {
     ['a11y-check', 'apps/web/app/graveyard/page.tsx', true],
     ['a11y-check', 'C:\\repo\\apps\\web\\app\\page.tsx', true],
     ['a11y-check', 'packages/ui/src/Button.tsx', false],
+    ['soul-check', 'packages/soul/src/dsl.ts', true],
+    ['soul-check', 'C:\\repo\\packages\\soul\\src\\examples\\shifa.ts', true],
+    ['soul-check', 'packages/soul/README.md', false],
+    ['soul-check', 'packages/dbf/src/reader.ts', false],
+    ['soul-check', 'packages/soulmate/src/x.ts', false],
   ])('%s matcher on %s is %s', (id, p, expected) => {
     expect(matches(id, p)).toBe(expected);
   });
@@ -134,6 +149,20 @@ describe('scripts/hooks/run.mjs (Prompt 7)', { timeout: 60_000 }, () => {
     const r = runHook('pbt-on-oracle-change', { file_path: 'packages/dbf/src/x.ts' });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('skipped');
+  });
+
+  it('soul-check does nothing for a file outside packages/soul/src', () => {
+    const r = runHook('soul-check', { file_path: 'packages/dbf/src/index.ts' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('skipped');
+  });
+
+  it('soul-check runs the soul package for a file under packages/soul/src', () => {
+    const r = runHook('soul-check', { file_path: 'packages/soul/src/index.ts' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('PASS @afterlife/soul');
+    const last = JSON.parse(readFileSync(hookLog, 'utf8').trim().split('\n').at(-1)!);
+    expect(last).toMatchObject({ hook: 'soul-check', source: 'test', ok: true });
   });
 
   it('spec-sync passes when every completed task is referenced', () => {

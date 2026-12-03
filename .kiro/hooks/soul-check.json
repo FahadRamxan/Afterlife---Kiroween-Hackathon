@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "soul-check",
+      "description": "When a packages/soul/src file is saved, run the soul package's Vitest project (the Soul DSL, rules and spec writer).",
+      "trigger": "PostFileSave",
+      "matcher": "packages[\\\\/]soul[\\\\/]src[\\\\/]",
+      "timeout": 180,
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/run.mjs soul-check",
+        "timeout": 180
+      }
+    }
+  ]
+}

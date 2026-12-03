@@ -27,6 +27,7 @@ Hook files are in `.kiro/hooks/`. We created them with Kiro's own hook tool, whi
 | `pbt-on-oracle-change` | `PostFileSave`    | `packages/oracle/**`, `packages/vessel/**` | Runs the oracle and vessel property suites                                                  |
 | `spec-sync`            | `PostTaskExec`    | none                                       | Checks every `- [x]` task in `.kiro/specs/*/tasks.md` has a test tagged `@spec <spec>#<id>` |
 | `a11y-check`           | `PostFileSave`    | `apps/web/app/**/page.tsx`                 | Runs `e2e/a11y.spec.ts` (axe) on that page's route                                          |
+| `soul-check`           | `PostFileSave`    | `packages/soul/src/**`                     | Runs the soul package's Vitest project through `run.mjs` (Prompt 94)                        |
 | `pre-commit-check`     | manual (steering) | n/a                                        | `/pre-commit-check` runs `pnpm verify` and summarises the result                            |
 
 `pre-commit-check` is a manual steering file because Kiro IDE 1.0 has no manual hook trigger (see `docs/kiro-formats.md`).
@@ -335,7 +336,23 @@ What the chat showed of each result:
 
 ## Specs
 
-Filled in as feature specs are created in `.kiro/specs/`.
+Thirteen specs are in `.kiro/specs/`. Each has requirements (EARS), a design and a task list, and each task names the test that proves it with `@spec <spec>#<task-id>`, which the `spec-sync` hook checks. The task counts are the checkboxes in each `tasks.md` today.
+
+- **`claude-api`** (4 of 4 tasks). Asked for the worker and API to read their `.env` files and for the Claude API as a model provider next to Amazon Bedrock. Its tasks added the `LLM_PROVIDER` switch (`bedrock`, `anthropic`, `none`) behind the same `LlmClient` interface.
+- **`archaeologist-completion`** (11 of 11). Written after the review of Prompts 51 to 60 found that a live raise never reached the reborn app: no actions, no rules without a model, no probes. Its tasks added action inference and the probe loop, so a Soul from a real possession runs in the Vessel.
+- **`vessel-receipts`** (10 of 10). Prompt 61: a receipt for each bill (80 mm print, WhatsApp text, PDF) that keeps the order of the old NEW BILL screen.
+- **`code-export`** (8 of 8). Prompt 62: the zip of the reborn app with the Kiro spec, steering and a property test suite, so a developer can carry on in Kiro without Afterlife.
+- **`surgeon`** (9 of 9). Prompt 63: compile the Soul, lay out each action, smoke-test it on a copy of the old records, and publish the Vessel URL.
+- **`undertaker`** (12 of 12). Prompts 64 to 66: field-by-field migration into Postgres, a list of rejected records with reasons, and control totals that must match exactly.
+- **`oracle-proof`** (13 of 13). Prompts 67 to 70: cases made from the Soul, run in the old app and the Vessel from the same records, differences compared in the DBF diff format and shrunk to the smallest case.
+- **`rebirth-certificate`** (11 of 11). Prompts 71 and 72: the Ed25519 certificate over RFC 8785 canonical JSON, checkable in a browser.
+- **`exorcist`** (10 of 10). Prompts 73 to 75: deterministic detectors for legacy bugs, ghost cards, and the owner's Keep or Fix choice.
+- **`ghost-twin`** (13 of 13). Prompts 76 to 79: the capture tool that watches the old app's data folder, replays each change in the reborn app, and compares.
+- **`living-soul`** (5 of 7). Prompts 80 to 83: a spoken rule change, transcribed, proposed, verified and approved. Task 1, the speech client, is done. Two tasks are still open.
+- **`learned-certificates`** (10 of 10). Prompt 81: a certificate from the Soul the pipeline learns, not only the reference Soul. The spec started from a measured gap: Iqra and Barkat differed on 50 of 50 proof cases.
+- **`blind-test`** (0 of 16). Prompt 82: a holdout app our reviewer wrote (Madina Computer Kanta) stalled at its main menu. Kiro wrote the spec and ran out of credits on 26 Nov. Claude Code did the rest on 1 and 2 Dec (see `docs/progress.md`, where the prompt is `partial`). The task boxes are unticked, so 0 of 16 is the checkbox count, not a measure of the work.
+
+What changed because of a spec is stated in each spec's own `requirements.md`. We did not keep a separate record of every change a spec caused, so this section does not claim one.
 
 ### Bug found and fixed: paths with spaces (local-CI fix)
 
@@ -374,6 +391,39 @@ it pass, the hook reported the failure, and the next save went green.
 | `a11y-check` runs by itself when a page file is saved                                  | confirmed, `/design`    |
 | Timeout the Hooks panel shows for `a11y-check` (300 s is set at hook and action level) | not checked yet         |
 | Screenshot of the Hooks panel for the write-up                                         | still to take (a human) |
+
+## Custom agents
+
+`.kiro/agents/proof-reviewer.md` (Prompt 94) is a custom agent in Kiro's Markdown format: YAML frontmatter, and the body is the prompt. It reads a proof run (the Oracle's cases, differences and shrunk counterexample) and explains each difference in plain words: the case, the Soul rule it points to, and whether it is a ghost the Exorcist already found. Its tools are `read` and the `afterlife-emulator` MCP server, with no write or shell tool, and `tests/kiro-formats.test.ts` checks that. Custom agents do not get steering by themselves, so its `resources` list loads `file://.kiro/steering/**/*.md`.
+
+| Evidence                                                                                           | Status                    |
+| -------------------------------------------------------------------------------------------------- | ------------------------- |
+| The agent's file and the test of its format                                                        | done, in this repo        |
+| The agent run on a real proof run (a Shifa proof with Y2K differences), with its answer saved here | not done yet (needs Kiro) |
+
+## Powers
+
+`powers/afterlife/` (Prompt 94) follows the Agent Plugins layout described in `docs/kiro-formats.md`: `plugin.json`, `mcp.json` and `skills/resurrect-legacy-app/` with the spec templates in `references/`. `mcp.json` starts the same `afterlife-emulator` server as `.kiro/settings/mcp.json`, through `packages/mcp-emulator/bin/afterlife-emulator.mjs`, because a project outside this repo has no `tsx` for `node --import tsx`. The launcher path uses the `AFTERLIFE_ROOT` variable, the folder of a clone of this repo. A power carries no hooks or steering, so `soul-check` stays in the project's `.kiro/hooks/`. Install steps are in `powers/afterlife/README.md`.
+
+| Evidence                                                                                                                                    | Status                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| The power's files and `tests/kiro-formats.test.ts` (format, files the paths point at, skill and templates)                                  | done, in this repo        |
+| Installed in an empty folder in Kiro, asked to list the Graveyard apps and read Shifa's first screen (`docs/screenshots/power-install.png`) | not done yet (needs Kiro) |
+
+## Kiro CLI and Kiro Web
+
+| Evidence                                                                                                                | Status                                                       |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| One real use of Kiro CLI (for example the proof-reviewer run from `kiro-cli`), with a screenshot in `docs/screenshots/` | not done yet                                                 |
+| One real use of Kiro Web at app.kiro.dev, with a screenshot in `docs/screenshots/`                                      | not done yet. If Kiro Web cannot open this repo, say so here |
+
+## Where Kiro surprised us
+
+1. **Kiro drove a 1998 DOS pharmacy app by itself over our own MCP server** (Prompt 33). It listed the apps, booted Shifa, paged through Stock, saved a bill and read the changed records. The transcript is in "MCP: Kiro driving a 1998 app" above, and the bill is a test fixture (`packages/soul/src/examples/__fixtures__/mcp-pan500-bill.json`).
+2. **Kiro's own spec checker found 22 problems in the Kiro spec our app writes** (Prompt 43). We changed the generator to Kiro's format, and the Shifa spec now shows none. Evidence: the "fix" row for Prompts 41 to 50 in `docs/progress.md`, and the heading table in `docs/kiro-formats.md`.
+3. **The hooks did nothing at first, because the folder was in Restricted Mode** (Prompt 7). Evidence: "Confirmed in the IDE" above, and the 22 firings in `.kiro/.hook-runs.jsonl`.
+4. **A property test found a date field too narrow for any date format** (Prompt 49). Evidence: the Prompt 49 row in `docs/progress.md`, and the property test for `typeField` in `packages/crew`.
+5. **The Possessor found the old app's own bug and a rule nobody wrote down.** A quantity of 0 is taken without the stock check (the Exorcist's detector in `packages/crew/src/exorcist/detectors.ts`, with its test), and a code already on the bill is refused with ALREADY IN BILL (it appears in `apps/worker/recorded/shifa.json` and the Shifa golden spec in `packages/soul/src/__golden__/shifa/`).
 
 ## IDE vs CLI vs Crew
 
