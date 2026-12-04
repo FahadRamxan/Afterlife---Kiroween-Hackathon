@@ -45,7 +45,7 @@ The full write-up, with the evidence for each part, is [docs/kiro-usage.md](docs
 - **Hooks:** five, and 559 real firings logged while Kiro built Prompts 15 to 82: `test-on-save`, property tests when the Oracle changes, `spec-sync`, an accessibility check, and `soul-check`.
 - **MCP:** our own MCP server lets Kiro boot and drive the 1998 apps: Kiro saved a bill in the pharmacy app by itself, in a chat.
 - **A power and a custom agent:** `powers/afterlife` packages the emulator MCP server and a skill for raising a legacy app; `.kiro/agents/proof-reviewer.md` explains a proof's differences. Both ran from Kiro CLI on 4 December: [the agent on a real proof run](docs/evidence/kiro-cli-proof-reviewer.md), with our check of its answer, and [the power from an empty folder](docs/evidence/kiro-cli-power.md), booting the 1998 app.
-- **Kiro Crew:** a scheduled Crew job has a Kiro agent run our whole local CI (`pnpm ci:local`) on `main` every night, since GitHub Actions is off. Its first runs, on 4 December, are in [docs/kiro-usage.md](docs/kiro-usage.md#ide-vs-cli-vs-crew).
+- **Kiro Crew:** a scheduled Crew job has a Kiro agent run our whole local CI (`pnpm ci:local`) on `main` every night, since GitHub Actions is off. Its third run on 4 December passed all 11 steps ([the run](docs/evidence/crew-nightly-ci-2026-12-04.md); all three runs in [docs/kiro-usage.md](docs/kiro-usage.md#ide-vs-cli-vs-crew)).
 - **Property-based testing** everywhere (fast-check), the proof itself included.
 - **Other tools:** Claude Code reviewed Kiro's work and built some prompts at the end; the write-up says which.
 
