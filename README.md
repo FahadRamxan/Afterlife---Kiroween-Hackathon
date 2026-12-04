@@ -30,6 +30,12 @@ The three Graveyard apps were written by our team in 2026 to simulate 1990s DOS 
 
 Registered businesses in Pakistan whose billing program was written long ago by a software house that has since closed: distributors, wholesalers, pharmacies, retail chains. The program still runs every day, and nobody has its source code. Since 2025 FBR's digital invoicing (S.R.O. 709 and S.R.O. 1413) requires every sales-tax-registered business to send each invoice to FBR and print the FBR number it gets back; a program with no source code cannot be changed to do that. Nobody runs DOS at a shop counter now: DOS is our hardest demo, and the market is the old Windows billing programs (FoxPro, Visual Basic 6, Access) whose maker is gone. Every claim, with its source: [docs/who-it-is-for.md](docs/who-it-is-for.md).
 
+## How it differs from what exists
+
+Tools that modernize old software need its source code. The few that watch behavior instead target mainframes or stop at a spec. Afterlife needs only the `.exe` and its data files, rebuilds the whole app, and proves it behaves the same.
+
+In 2025 Thoughtworks showed that an AI agent can map one journey of a web ERP by clicking through it while a database log records each change; their prototype could not use the old database, and their AI parity tests were flaky ([Thoughtworks, June 2025](https://www.thoughtworks.com/en-us/insights/blog/generative-ai/blackbox-reverse-engineering-ai-rebuild-application-without-accessing-code)). Afterlife does this for a whole DOS app with no web UI and no database log: it reads the old app's own data files, checks every rule against every observation, runs the rebuilt app on the old data, and proves the match with a deterministic differential test and a signed certificate.
+
 ## How we used Kiro
 
 The full write-up, with the evidence for each part, is [docs/kiro-usage.md](docs/kiro-usage.md). In short:
@@ -38,7 +44,8 @@ The full write-up, with the evidence for each part, is [docs/kiro-usage.md](docs
 - **Steering:** seven docs in `.kiro/steering/` kept Kiro on our rules: test first, no `eval`, the model proposes and code decides.
 - **Hooks:** five, and 559 real firings logged while Kiro built Prompts 15 to 82: `test-on-save`, property tests when the Oracle changes, `spec-sync`, an accessibility check, and `soul-check`.
 - **MCP:** our own MCP server lets Kiro boot and drive the 1998 apps: Kiro saved a bill in the pharmacy app by itself, in a chat.
-- **A power and a custom agent:** `powers/afterlife` packages the emulator MCP server and a skill for raising a legacy app; `.kiro/agents/proof-reviewer.md` explains a proof's differences.
+- **A power and a custom agent:** `powers/afterlife` packages the emulator MCP server and a skill for raising a legacy app; `.kiro/agents/proof-reviewer.md` explains a proof's differences. Both ran from Kiro CLI on 4 December: [the agent on a real proof run](docs/evidence/kiro-cli-proof-reviewer.md), with our check of its answer, and [the power from an empty folder](docs/evidence/kiro-cli-power.md), booting the 1998 app.
+- **Kiro Crew:** a scheduled Crew job has a Kiro agent run our whole local CI (`pnpm ci:local`) on `main` every night, since GitHub Actions is off. Its first runs, on 4 December, are in [docs/kiro-usage.md](docs/kiro-usage.md#ide-vs-cli-vs-crew).
 - **Property-based testing** everywhere (fast-check), the proof itself included.
 - **Other tools:** Claude Code reviewed Kiro's work and built some prompts at the end; the write-up says which.
 
@@ -93,7 +100,7 @@ GitHub Actions is off for this repo, so every check runs locally. The workflow f
 5. **Nightly** (written, not scheduled before the deadline): a Kiro Crew job that runs `pnpm ci:local` on its own clone of `main` and sends the result.
 6. **After a deploy**: `pnpm smoke:prod <url>`.
 
-Current counts: 2314 unit and property tests in 266 files (integration and Postgres tests included), and 177 Playwright tests (as of 4 December). The worker integration tests and several e2e tests run the real sample apps in js-dos (headless Chromium), so a test run boots DOS dozens of times.
+Current counts: 2316 unit and property tests in 266 files (integration and Postgres tests included), and 181 Playwright tests (as of 4 December). The worker integration tests and several e2e tests run the real sample apps in js-dos (headless Chromium), so a test run boots DOS dozens of times.
 
 ## Coverage
 
