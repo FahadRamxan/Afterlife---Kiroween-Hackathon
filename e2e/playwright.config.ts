@@ -19,6 +19,9 @@ export default defineConfig({
   // Remote runs only execute tests tagged @smoke.
   grep: remote ? /@smoke/ : undefined,
   fullyParallel: true,
+  // A deployed site has one worker for raises and proofs, so its smoke tests run one at a time.
+  // Run together on 4 Dec, the Playground's Fix waited behind the golden path's proof and timed out.
+  workers: remote ? 1 : undefined,
   globalTeardown: remote ? undefined : './global-teardown.ts',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
