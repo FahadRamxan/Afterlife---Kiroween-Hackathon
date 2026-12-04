@@ -29,6 +29,19 @@ The MCP server runs from a clone of the Afterlife repo, so you need one first.
    folder** (pick `powers/afterlife` in the clone) or **Import power from GitHub** with the repo URL.
 4. Open any project and ask about a DOS or DBF app. The power activates on its keywords.
 
+### From Kiro CLI
+
+`kiro-cli powers install <clone>/powers/afterlife` installs the power, and its skill loads through Kiro's
+Powers tool. With kiro-cli 3.4 its MCP server was not registered for chat in our runs, so add it once in
+the project where you use it (the same launcher the power's `mcp.json` names):
+
+```text
+kiro-cli mcp add --name afterlife-emulator --scope workspace --command node --args <clone>/packages/mcp-emulator/bin/afterlife-emulator.mjs --env AFTERLIFE_ROOT=<clone>
+kiro-cli chat --trust-tools=@afterlife-emulator "List the legacy DOS apps you can start, then boot Shifa and read its first screen."
+```
+
+Our run from an empty folder, with Kiro's answer: [docs/evidence/kiro-cli-power.md](../../docs/evidence/kiro-cli-power.md).
+
 ## Example chat
 
 > **You:** List the legacy DOS apps you can start, then boot Shifa and read its first screen.

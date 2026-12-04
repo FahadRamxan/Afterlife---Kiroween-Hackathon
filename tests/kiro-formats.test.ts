@@ -162,6 +162,30 @@ describe('the proof-reviewer custom agent (Prompt 94)', () => {
   });
 });
 
+// Kiro CLI loads JSON agents only, so the same agent has a JSON form for `kiro-cli chat --agent proof-reviewer`.
+// It keeps its instructions in proof-reviewer.md (loaded as a resource), so the prompt lives in one place.
+describe('the proof-reviewer agent for Kiro CLI', () => {
+  const cfg = JSON.parse(
+    readFileSync(resolve(root, '.kiro/agents/proof-reviewer.json'), 'utf8'),
+  ) as {
+    name: string;
+    tools: string[];
+    allowedTools: string[];
+    resources: string[];
+  };
+
+  it('is the same agent, reading its instructions from proof-reviewer.md and the steering', () => {
+    expect(cfg.name).toBe('proof-reviewer');
+    expect(cfg.resources).toContain('file://.kiro/agents/proof-reviewer.md');
+    expect(cfg.resources).toContain('file://.kiro/steering/**/*.md');
+  });
+
+  it('cannot write: read and the emulator only, and only read runs without asking', () => {
+    expect([...cfg.tools].sort()).toEqual(['@afterlife-emulator', 'read']);
+    expect(cfg.allowedTools).toEqual(['read']);
+  });
+});
+
 describe('Kiro Crew Apps (review fix)', () => {
   it('documents the Crew App Kit, not "no SDK page"', () => {
     expect(doc).not.toMatch(/no .Crew App SDK. page/i);
