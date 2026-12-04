@@ -1,7 +1,7 @@
 # Kiro Crew: the nightly CI job's third run (4 December 2026)
 
 - **Job:** `afterlife-nightly-ci` (id 05bc8d13), scheduled for 2 AM Pakistan time and started by hand at 16:20 PKT on 4 December. Its text and the command that added it are in [`docs/kiro-formats.md`](../kiro-formats.md).
-- **Who ran it:** Kiro Crew woke a Kiro agent in a checkout of this repo on `main` (0d04020, after PR #101). The agent pulled, installed, started `pnpm ci:local` in the background with its output going to a log, checked the log every 5 minutes, and reported one line.
+- **Who ran it:** Kiro Crew woke a Kiro agent in a checkout of this repo on `main` (ca49d01, after PR #101). The agent pulled, installed, started `pnpm ci:local` in the background with its output going to a log, checked the log every 5 minutes, and reported one line.
 - **Result:** `ci:local PASSED`, all 11 steps, in about 36 minutes. It used 1.6 Kiro credits.
 
 ## The agent's messages, as it sent them (times in PKT)

@@ -201,6 +201,31 @@ describe('inferRefusals', () => {
     const steps = shop().slice(0, 4);
     expect(inferRefusals(lineAttempts(steps, DRAFT, TABLES), DRAFT).rules).toEqual([]);
   });
+  it('the same refusal learned on two actions gets two ids, so the Soul stays valid', () => {
+    // Barkat with a model (4 December): its sale and its payment both learned "an amount over the
+    // party's limit is refused", and the two rules had one id, which the Soul refuses.
+    const once = lineAttempts(shop(), DRAFT, TABLES);
+    const r = inferRefusals(
+      [...once, ...once.map((a) => ({ ...a, action: 'return-bill' }))],
+      DRAFT,
+    );
+    expect(r.rules.map((x) => [x.id, x.actions])).toEqual([
+      ['bill-item-qty-within-medicine-qty', ['save-bill']],
+      ['bill-item-qty-within-medicine-qty-2', ['return-bill']],
+    ]);
+  });
+  it('a rule id stays within the 48 characters the Soul allows', () => {
+    const once = lineAttempts(shop(), DRAFT, TABLES).map((a) => ({
+      ...a,
+      entity: 'a-very-long-entity-name-for-a-ledger',
+    }));
+    const r = inferRefusals(
+      [...once, ...once.map((a) => ({ ...a, action: 'return-bill' }))],
+      DRAFT,
+    );
+    for (const rule of r.rules) expect(rule.id).toMatch(/^[a-z][a-z0-9-]{0,47}$/);
+    expect(new Set(r.rules.map((x) => x.id)).size).toBe(r.rules.length);
+  });
 });
 describe('refusalProbes', () => {
   it('asks for a line at exactly the stock and one over it, on a medicine the old app took', () => {
