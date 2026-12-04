@@ -326,7 +326,10 @@ export function inferRefusals(
       ? `A ${sp(first!.entity)} ${first!.field.toLowerCase()} that takes the ${sp(pick!.b.plus)} over the ${sp(pick!.b.right)}${op === '<' ? ' or to it' : ''} is refused when it is typed.`
       : `A ${sp(first!.entity)} ${first!.field.toLowerCase()} larger than the ${sp(pick!.b.right)}${op === '<' ? ' or equal to it' : ''} is refused when it is typed.`;
     rules.push({
-      id: `${first!.entity}-${first!.field.toLowerCase()}-within-${pick!.b.right.replace('.', '-').replace(/_/g, '-')}`,
+      id: freshRuleId(
+        `${first!.entity}-${first!.field.toLowerCase()}-within-${pick!.b.right.replace('.', '-').replace(/_/g, '-')}`,
+        rules,
+      ),
       kind: 'validate',
       en,
       ur: '',
@@ -337,6 +340,16 @@ export function inferRefusals(
     } as Rule);
   }
   return { rules, undecided };
+}
+/**
+ * A rule id the Soul accepts (at most 48 characters) that none of `taken` has yet. The same refusal
+ * can be learned on two actions (Barkat's sale and payment, with a model), so the second gets -2.
+ */
+export function freshRuleId(base: string, taken: { id: string }[]): string {
+  const fit = (tail: string) => `${base.slice(0, 48 - tail.length).replace(/-+$/, '')}${tail}`;
+  let id = fit('');
+  for (let n = 2; taken.some((r) => r.id === id); n++) id = fit(`-${n}`);
+  return id;
 }
 export type RefusalProbe = {
   actionId: string;
