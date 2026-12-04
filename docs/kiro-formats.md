@@ -172,11 +172,17 @@ You work on the Possessor agent. Follow the testing rule. Tests first.
 - Our nightly check (GitHub Actions is off) is a Crew scheduled job, see the text below.
 
 ```text
-# In the Crew chat or Schedule panel
-Every night at 2 AM Pakistan time, in the Afterlife repo: switch to main, pull, run `pnpm ci:local`,
-and send me a one-line result. If a step fails, include the step name, the failing test names and
-the last 20 lines of output.
+# Kiro Crew job afterlife-nightly-ci (4 December), added with:
+#   kirocrew cron add afterlife-nightly-ci "<the text below>" --cron "0 2 * * *" --timezone Asia/Karachi
+#     --project-path <a checkout of this repo on main> --approval-mode auto --timeout-secs 7200
+In the Afterlife repo (this project folder): switch to main, pull, and run pnpm install --frozen-lockfile.
+Then run pnpm ci:local. It takes longer than your 10-minute command limit, so start it in the background
+with all of its output going to ..\afterlife-ci-nightly.log, and check that log every 5 minutes until
+ci:local has ended. Send me a one-line result. If a step fails, include the step name, the failing test
+names and the last 20 lines of the log.
 ```
+
+Two limits shaped it. Kiro runs each shell command with a 10-minute limit unless it asks for more, and `ci:local` takes longer, so the first version, which ran it directly, was cut off. And Crew gives a job 30 minutes by default, which ended the second run during the e2e tests; `--timeout-secs 7200` gives it two hours.
 
 ```json
 {
