@@ -459,11 +459,13 @@ Kiro built Afterlife. We also used Claude Code (Anthropic), and say plainly what
 
 - **Reviews.** After each batch of about ten prompts, Claude Code reviewed Kiro's work. Its findings went back to Kiro as prompts, and for some batches Claude Code also wrote the fixes, which Kiro committed in the review pull requests (#22 to #95).
 - **The plan.** Claude Code helped write the prompt plan, `prompt.md`.
-- **Its own commits**, each with a `Co-Authored-By: Claude` line (`git log --grep "Co-Authored-By: Claude"` lists them):
+- **Its own commits**, 21 up to the model-run fix on 4 December: `7c5885d`, `5903b2f`, `b933f9a`, `470ce9f`, `3404a1c`, `e6215e5`, `343cddd`, `908935a`, `0bab888`, `50fb4d1`, `01203fe`, `5486b2e`, `cd1e308`, `c8d81a3`, `c916fff`, `bcf6805`, `9c33189`, `6a67edb`, `d4a9605`, `95da34c` and `189115a`. They cover:
+  - on 24 November, the fixes from its review of Prompts 61 to 80, and the docs on who Afterlife is for, the UI reference and the plan for Prompts 81 to 100;
   - finishing Prompt 82 after Kiro's credits ran out on 26 November (typed date formats in macros, the Iqra re-record);
   - Prompt 84: the one-server deploy (AWS Lightsail and Vercel), the `LIVE_RAISES` kill switch, and the live checks;
   - Prompt 91, short version: the landing page;
-  - on 4 December, with the deadline close and Kiro too slow on the teammate's PC: Prompt 92 (the Judge Playground), 93 (rules in plain words, the phone layout), 83 (certificate version 2 and twin restarts), 86 and the receipt part of 87 (the FBR invoice), 96 (the security policy, a logger that redacts secrets, the dependency audit and its two fixes), 95 (the golden e2e, without the model), 97 (accessibility checks in English and Urdu and on phones), and this write-up's update (98).
+  - on 4 December, with the deadline close and Kiro too slow on the teammate's PC: Prompt 92 (the Judge Playground), 93 (rules in plain words, the phone layout), 83 (certificate version 2 and twin restarts), 86 and the receipt part of 87 (the FBR invoice), 96 (the security policy, a logger that redacts secrets, the dependency audit and its two fixes), 95 (the golden e2e, without the model), 97 (accessibility checks in English and Urdu and on phones), and this write-up's update (98);
+  - later on 4 December: the smoke tests and counts, the Vercel build fix, the Kiro CLI and Crew evidence, and the fix the model run found ([docs/evidence/model-run-2026-12-04.md](evidence/model-run-2026-12-04.md)).
 - **What Kiro did after 26 November**, with a teammate's Kiro account: Prompt 94 (the power, the proof-reviewer agent, the soul-check hook and their evidence).
 
 We do not claim Claude Code's work as Kiro's, or the other way round.
